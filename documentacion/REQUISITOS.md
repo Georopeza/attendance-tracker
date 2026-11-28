@@ -147,6 +147,9 @@ Viene **encendido por defecto** (pestaña **Visitas**); se puede apagar en Ajust
   (y promedio de personas por recorrido, por guía), lista de instituciones/medios/otros con visitas, personas y
   recorridos, y día por día. El Excel tiene hojas Resumen, Por día, Instituciones y medios, Recorridos y Visitas
   (detalle plano para filtrar). También hay Excel de las horas del personal (semana y mes).
+- **Cualquier día:** se pueden agregar, corregir y eliminar visitas de días pasados, desde el día (flechas) o desde la
+  "semana completa" (Visitas → Semana → "Registrar o corregir las visitas de esta semana"): una tarjeta por día, con
+  "+ Agregar" y cada visita editable. Cada cambio se guarda al momento (no hay cierre de semana en visitas).
 - La misma persona y el mismo teléfono llevan visitas y asistencia; entra en la copia de seguridad.
 
 ## Pendientes por definir

@@ -134,6 +134,28 @@ const esp = ms => new Promise(r => setTimeout(r, ms));
   await page.click('button:has-text("Ir a hoy")'); await esp(250);
   ok(await page.locator('main .grid.grid-cols-3 b').first().textContent() === '57', 'hoy no cambió (57 personas)');
 
+  // --- la semana completa: agregar, corregir y eliminar visitas de cualquier día
+  await page.goto(BASE + '#/visitas/semana'); await esp(250);
+  await page.click('text=Registrar o corregir las visitas de esta semana'); await esp(300);
+  ok(await page.locator('h2:has-text("Semana 23/11 al 29/11")').count() === 1, 'la semana completa de visitas abre en la semana que se estaba viendo');
+  ok(await page.locator('section:has-text("Martes 24/11")').locator('text=Sin visitas').count() === 1, 'el martes no tiene visitas');
+  ok(await page.locator('section:has-text("Domingo 29/11")').locator('button:has-text("+ Agregar")').count() === 0, 'los días que no llegan no tienen "+ Agregar"');
+  await page.screenshot({ path: `${OUT}/semana-editor.png`, fullPage: true });
+  await page.locator('section:has-text("Martes 24/11")').locator('button:has-text("+ Agregar")').click(); await esp(250);
+  ok(await page.locator('summary:has-text("Fecha y hora: 24/11/2026, 12:00")').count() === 1, 'el formulario se abre en el martes 24/11');
+  await page.fill('#v-nombre', 'Liceo Sucre'); await page.fill('#v-personas', '30'); await page.click('form >> button:text-is("Guardar")'); await esp(300);
+  ok(await page.locator('h2:has-text("Semana 23/11 al 29/11")').count() === 1, 'al guardar vuelve a la semana completa');
+  ok(await page.locator('section:has-text("Martes 24/11")').locator('text=Liceo Sucre').count() === 1, 'la visita aparece en el martes');
+  await page.locator('section:has-text("Martes 24/11")').locator('button:has-text("Liceo Sucre")').click(); await esp(250);
+  await page.fill('#v-personas', '32'); await page.click('form >> button:text-is("Guardar")'); await esp(300);
+  ok(await page.locator('section:has-text("Martes 24/11")').locator('text=32').count() >= 1, 'se corrigió a 32 personas');
+  await page.locator('section:has-text("Jueves 26/11")').locator('button:has-text("Escuela Bolívar")').first().click(); await esp(250);
+  ok(await page.locator('text=Editar visita').count() === 1, 'las visitas de hoy también se editan desde aquí');
+  await page.click('text=Volver'); await esp(250);
+  await page.locator('section:has-text("Martes 24/11")').locator('button:has-text("Liceo Sucre")').click(); await esp(250);
+  await page.click('text=Eliminar esta visita'); await page.click('dialog >> text=Sí, eliminar'); await esp(300);
+  ok(await page.locator('h2:has-text("Semana 23/11 al 29/11")').count() === 1 && await page.locator('section:has-text("Martes 24/11")').locator('text=Sin visitas').count() === 1, 'eliminar vuelve a la semana y el martes queda sin visitas');
+
   // --- apagar y volver a encender el módulo: lo registrado se conserva
   await page.goto(BASE + '#/ajustes'); await esp(250);
   await page.uncheck('input[name=visitasActivo]'); await page.click('text=Guardar ajustes'); await esp(300);

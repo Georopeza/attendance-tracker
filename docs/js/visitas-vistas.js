@@ -25,10 +25,10 @@ function detalleCorto(st, r) {
 const nombreGuia = (st, id) => (id == null ? '' : (S.empleado(st, id) || { nombre: '' }).nombre);
 
 // ================= DÍA =================
-function filaGrupo(st, r) {
-  const det = detalleCorto(st, r), tipo = V.tipoDe(st, r.tipoId);
+function filaGrupo(st, r, conRecorrido = false) {
+  const det = detalleCorto(st, r), tipo = V.tipoDe(st, r.tipoId), rec = conRecorrido && r.recorridoId != null ? st.visitas.recorridos.find(x => x.id === r.recorridoId) : null;
   return `<button data-a="editar-visita" data-id="${r.id}" class="flex min-h-[56px] w-full items-center justify-between gap-3 border-t border-slate-100 py-2 text-left first:border-0">
-    <span class="min-w-0"><b class="block truncate">${esc(V.nombreVisita(st, r))}</b><span class="block text-xs text-slate-500">${[tipo && tipo.nombre !== V.nombreVisita(st, r) ? esc(tipo.nombre) : '', deMin(r.hora), det ? esc(det) : ''].filter(Boolean).join(' · ')}</span></span>
+    <span class="min-w-0"><b class="block truncate">${esc(V.nombreVisita(st, r))}</b><span class="block text-xs text-slate-500">${[tipo && tipo.nombre !== V.nombreVisita(st, r) ? esc(tipo.nombre) : '', deMin(r.hora), rec ? `recorrido ${deMin(rec.hora)}` : '', det ? esc(det) : ''].filter(Boolean).join(' · ')}</span></span>
     <span class="flex-none whitespace-nowrap text-lg font-bold tabular-nums">${r.personas}</span></button>`;
 }
 
@@ -105,7 +105,7 @@ export function vistaVisita({ st, ui, p }) {
   const abiertoEdad = sumaMapa(f.edades) > 0, abiertoSexo = sumaMapa(f.sexos) > 0 || sumaMapa(f.extras) > 0;
   const guias = S.empleadosActivos(st);
   const n = totalForm(f);
-  return `${volver('#/visitas', 'Visitas')}${titulo(nueva ? 'Registrar visita' : 'Editar visita')}
+  return `${volver(ui.vVolver || '#/visitas', 'Volver')}${titulo(nueva ? 'Registrar visita' : 'Editar visita')}
   ${f.error ? `<p class="mb-3 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">${esc(f.error)}</p>` : ''}
   <form data-f="visita" class="space-y-4" autocomplete="off">
     ${tarjeta(`<p class="mb-2 text-sm font-medium text-slate-700">¿Quién viene?</p><div class="grid gap-2 ${tipos.length > 2 ? 'grid-cols-2' : 'grid-cols-1'}">${tipos.map(t => radio('tipoId', t.id, t.id === f.tipoId, esc(t.nombre))).join('')}</div>
@@ -148,6 +148,26 @@ function datosDeForm(f) {
   return { id: f.id || undefined, fecha: f.fecha, hora: f.hora, tipoId: f.tipoId, nombre: f.nombre, personas: f.personas, edades: f.edades, sexos: f.sexos, extras: f.extras, recorrido: rec };
 }
 
+// ================= SEMANA COMPLETA: AGREGAR Y CORREGIR VISITAS DE CUALQUIER DÍA =================
+export function vistaSemanaVisitas({ st, ui }) {
+  const a = ahora(), lunes = ui.vSemana || lunesDe(a.fecha), dias = Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i));
+  const [desde, hasta] = V.rangoDeSemana(lunes), r = V.resumenVisitas(st, desde, hasta);
+  const cab = `${volver('#/visitas/semana', 'Informe de la semana')}${titulo('Visitas de la semana', 'Agrega, corrige o elimina visitas de cualquier día. Cada cambio se guarda al momento.')}
+    ${stepper(flecha('←', 'data-a="v-sem" data-d="-7"', 'Semana anterior'), `<h2 class="text-lg font-bold">Semana ${rangoSemana(lunes)}</h2>`, flecha('→', 'data-a="v-sem" data-d="7"', 'Semana siguiente', sumarDias(lunes, 7) > a.fecha))}
+    <div class="my-4 grid grid-cols-3 gap-2 text-center"><div class="rounded-2xl border border-slate-200 bg-white p-3"><b class="block text-2xl tabular-nums">${r.personas}</b><span class="text-xs text-slate-500">${r.personas === 1 ? 'persona' : 'personas'}</span></div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-3"><b class="block text-2xl tabular-nums">${r.visitas}</b><span class="text-xs text-slate-500">${r.visitas === 1 ? 'grupo' : 'grupos'}</span></div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-3"><b class="block text-2xl tabular-nums">${r.recorridos.n}</b><span class="text-xs text-slate-500">${r.recorridos.n === 1 ? 'recorrido' : 'recorridos'}</span></div></div>`;
+  const tarjetas = dias.map(f => {
+    const regs = V.visitasDelDia(st, f), recs = V.recorridosDelDia(st, f), total = regs.reduce((s, x) => s + x.personas, 0), futuro = f > a.fecha;
+    return `<section class="rounded-2xl border border-slate-200 bg-white p-4 ${futuro ? 'opacity-50' : ''}">
+      <div class="mb-1 flex items-start justify-between gap-2"><div><b>${DIAS_LARGOS[diaSemana(f)]} ${fechaCorta(f)}</b>
+        <span class="block text-xs text-slate-500">${regs.length ? `${personasTxt(total)} · ${plural(regs.length, 'grupo', 'grupos')}${recs.length ? ' · ' + plural(recs.length, 'recorrido', 'recorridos') : ''}` : futuro ? 'Todavía no llega' : 'Sin visitas'}</span></div>
+        ${futuro ? '' : boton('+ Agregar', `data-a="nueva-visita" data-f="${f}"`, 'border border-blue-300 bg-blue-50 text-blue-800 !px-3 !text-xs')}</div>
+      ${regs.map(g => filaGrupo(st, g, true)).join('')}</section>`;
+  }).join('');
+  return `${cab}<div class="space-y-3">${tarjetas}</div><p class="mt-3 text-center text-xs text-slate-500">Toca una visita para corregirla o eliminarla.</p>`;
+}
+
 // ================= INFORMES =================
 const barra = (n, total, color) => `<div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full ${color}" style="width:${total ? Math.max(2, Math.round(n / total * 100)) : 0}%"></div></div>`;
 const lineaConteo = (nombre, n, total, color, sub = '') => `<div class="py-2"><div class="flex items-baseline justify-between gap-3"><span class="text-sm">${esc(nombre)}${sub ? `<span class="block text-xs text-slate-500">${esc(sub)}</span>` : ''}</span>
@@ -165,7 +185,8 @@ export function vistaInformeVisitas({ st, ui }, modo) {
   const cab = `${conmutadorVisitas(modo)}<div class="mb-4 space-y-3">${modo === 'mes'
     ? stepper(flecha('←', 'data-a="v-mes" data-d="-1"', 'Mes anterior'), `<h1 class="text-xl font-bold first-letter:uppercase">${nombreMes(rg.mes)}</h1><p class="text-sm text-slate-500">${rg.mes === primerDiaMes(a.fecha) ? 'mes en curso' : 'del 1 al último día'}</p>`, flecha('→', 'data-a="v-mes" data-d="1"', 'Mes siguiente'))
     : stepper(flecha('←', 'data-a="v-sem" data-d="-7"', 'Semana anterior'), `<h1 class="text-xl font-bold">Semana ${rangoSemana(rg.lunes)}</h1><p class="text-sm text-slate-500">de lunes a domingo</p>`, flecha('→', 'data-a="v-sem" data-d="7"', 'Semana siguiente'))}
-    ${botonesExportar('visitas-' + modo)}</div>`;
+    ${botonesExportar('visitas-' + modo)}
+    ${modo === 'semana' ? '<a href="#/visitas/editar" class="flex min-h-[48px] items-center justify-center rounded-xl border border-blue-300 bg-blue-50 px-4 text-sm font-semibold text-blue-800">Registrar o corregir las visitas de esta semana</a>' : ''}</div>`;
   if (!r.visitas) return cab + vacio('No hay visitas registradas en este período.');
   const kpi = `<div class="mb-4 grid grid-cols-2 gap-2 text-center">
     <div class="col-span-2 rounded-2xl bg-slate-900 p-4 text-white"><b class="block text-4xl tabular-nums">${r.personas}</b><span class="text-sm text-slate-300">${r.personas === 1 ? 'persona nos visitó' : 'personas nos visitaron'}</span></div>
@@ -226,7 +247,7 @@ export function vistaNombresVisitas({ st, ui }) {
 
 // ================= RUTAS Y ACCIONES =================
 export const RUTAS_VISITAS = {
-  visitas: { v: c => (c.p[1] === 'semana' ? vistaInformeVisitas(c, 'semana') : c.p[1] === 'mes' ? vistaInformeVisitas(c, 'mes') : c.p[1] === 'config' ? vistaConfigVisitas(c) : c.p[1] === 'nombres' ? vistaNombresVisitas(c) : vistaVisitasDia(c)), tab: 'visitas' },
+  visitas: { v: c => (c.p[1] === 'semana' ? vistaInformeVisitas(c, 'semana') : c.p[1] === 'mes' ? vistaInformeVisitas(c, 'mes') : c.p[1] === 'config' ? vistaConfigVisitas(c) : c.p[1] === 'nombres' ? vistaNombresVisitas(c) : c.p[1] === 'editar' ? vistaSemanaVisitas(c) : vistaVisitasDia(c)), tab: 'visitas' },
   visita: { v: vistaVisita, tab: 'visitas' },
 };
 
@@ -235,13 +256,18 @@ const otrosDeLaLista = (st, e) => V.entidadesDe(st, e.tipoId).filter(x => x.id !
 
 export const accionesVisitas = {
   // Si se está viendo un día pasado, la visita nueva queda en ese día (a las 12:00, que se puede cambiar).
-  'nueva-visita': ({ st, ui }) => { ui.vForm = formNuevo(st, ui.vFecha ? { fecha: ui.vFecha, hora: '12:00', rHora: '12:00' } : {}); location.hash = '#/visita/nueva'; return null; },
-  'editar-visita': ({ d, ui }) => { ui.vForm = null; location.hash = `#/visita/${d.id}`; return null; },
+  'nueva-visita': ({ st, ui, d }) => {
+    ui.vVolver = location.hash || '#/visitas';                 // al guardar se vuelve a donde se estaba
+    const fecha = d.f || ui.vFecha;                           // día de la tarjeta, o el día que se está viendo
+    ui.vForm = formNuevo(st, fecha && fecha !== ahora().fecha ? { fecha, hora: '12:00', rHora: '12:00' } : {});
+    location.hash = '#/visita/nueva'; return null;
+  },
+  'editar-visita': ({ d, ui }) => { ui.vForm = null; ui.vVolver = location.hash || '#/visitas'; location.hash = `#/visita/${d.id}`; return null; },
   'eliminar-visita': async ({ st, d, ui }) => {
     const r = st.visitas.registros.find(x => x.id === Number(d.id));
     const ok = await confirmar({ titulo: '¿Eliminar esta visita?', mensaje: `${V.nombreVisita(st, r)}: ${personasTxt(r.personas)}. Esto no se puede deshacer.`, boton: 'Sí, eliminar', peligro: true });
     if (!ok) return false;
-    V.eliminarVisita(st, r.id); ui.vForm = null; toast('Visita eliminada.'); location.hash = '#/visitas'; return true;
+    V.eliminarVisita(st, r.id); ui.vForm = null; toast('Visita eliminada.'); location.hash = ui.vVolver || '#/visitas'; return true;
   },
   'v-dia': ({ d, ui }) => { const a = ahora().fecha, f = sumarDias(ui.vFecha || a, Number(d.d)); ui.vFecha = f >= a ? null : f; return false; },
   'v-hoy': ({ ui }) => { ui.vFecha = null; return false; },
@@ -310,6 +336,6 @@ export const formulariosVisitas = {
       ui.vForm = formNuevo(st, { tipoId: f.tipoId, recorrido: rec, fecha: f.fecha, ...(pasado ? { hora: f.hora, rHora: f.hora } : {}) });
       toast('Guardada. Registra la siguiente.'); window.scrollTo(0, 0); return true;
     }
-    ui.vForm = null; toast('Visita guardada.'); location.hash = '#/visitas'; return true;
+    ui.vForm = null; toast('Visita guardada.'); location.hash = ui.vVolver || '#/visitas'; return true;
   },
 };
