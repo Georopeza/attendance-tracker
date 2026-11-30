@@ -10,6 +10,7 @@ import { generarPdf, generarPdfMes, descargarBlob, compartirBlob, compartirArchi
 import { tarjeta, titulo, boton, botonPri, pildora, vacio, volver, stepper, flecha, botonesExportar } from './atomos.js';
 import * as V from './visitas.js';
 import { RUTAS_VISITAS, accionesVisitas, formulariosVisitas, rangoInforme } from './visitas-vistas.js';
+import { accionesCargar } from './visitas-cargar.js';
 import { pdfVisitas, excelVisitas } from './visitas-informes.js';
 import { RUTAS_EDITAR_SEMANA, accionesEditarSemana } from './editar-semana.js';
 import { excelHorasSemana, excelHorasMes } from './excel.js';
@@ -430,6 +431,7 @@ async function actualizarApp() {
 export const acciones = {
   'actualizar-app': actualizarApp,
   ...accionesVisitas,
+  ...accionesCargar,
   ...accionesEditarSemana,
   exportar,
   'omitir-bienvenida': ({ st }) => { st.ajustes.bienvenida = true; return true; },

@@ -3,6 +3,8 @@ import { deMin } from './horas.js';
 import { ahora, DIAS, DIAS_LARGOS, diaSemana, lunesDe, sumarDias, fechaCorta, fechaCompleta, fechaLarga, rangoSemana, primerDiaMes, sumarMeses, nombreMes } from './fechas.js';
 import * as S from './servicios.js';
 import * as V from './visitas.js';
+import * as I from './visitas-importar.js';
+import { vistaCargar } from './visitas-cargar.js';
 import { esc, toast, confirmar, formulario } from './ui.js';
 import { tarjeta, titulo, boton, botonPri, pildora, vacio, volver, stepper, flecha, botonesExportar } from './atomos.js';
 
@@ -32,6 +34,23 @@ function filaGrupo(st, r, conRecorrido = false) {
     <span class="flex-none whitespace-nowrap text-lg font-bold tabular-nums">${r.personas}</span></button>`;
 }
 
+/** Visitas esperadas (cargadas de un documento): las de este día, y en "Hoy" también las de otros días. */
+function filaEsperada(st, e, hoy, conFecha) {
+  const tipo = V.tipoDe(st, e.tipoId), pasadaOHoy = e.fecha <= hoy;
+  return `<div class="border-t border-slate-100 py-3 first:border-0"><div class="flex items-start justify-between gap-2"><div class="min-w-0">
+    <b class="block">${e.nombre ? esc(e.nombre) : esc(tipo ? tipo.nombre : 'Visita')}${e.personas ? ` · ${personasTxt(e.personas)}` : ''}</b>
+    <span class="block text-xs text-slate-500">${[conFecha ? esc(fechaCorta(e.fecha)) : '', e.hora ? esc(e.hora) : '', e.nombre && tipo ? esc(tipo.nombre) : ''].filter(Boolean).join(' · ')}</span>
+    ${e.nota ? `<span class="block text-xs text-slate-500">${esc(e.nota)}</span>` : ''}</div></div>
+    <div class="mt-2 flex gap-2">${pasadaOHoy ? botonPri('Llegaron', `data-a="v-llegaron" data-id="${e.id}"`) : ''}${boton('Quitar', `data-a="v-quitar-esperada" data-id="${e.id}"`)}</div></div>`;
+}
+function seccionEsperadas(st, fecha, hoy) {
+  const del = I.esperadasDelDia(st, fecha), otras = fecha === hoy ? I.esperadasDeOtrosDias(st, fecha) : [];
+  if (!del.length && !otras.length) return '';
+  return `<div class="mb-5 space-y-3">
+    ${del.length ? `<section class="rounded-2xl border border-blue-200 bg-blue-50 p-4"><h2 class="font-semibold text-blue-900">Esperadas este día (${del.length})</h2><p class="mb-1 text-xs text-blue-900/70">Toca «Llegaron» cuando lleguen: se abre el registro con todo lo conocido ya puesto.</p>${del.map(e => filaEsperada(st, e, hoy, false)).join('')}</section>` : ''}
+    ${otras.length ? `<details class="rounded-2xl border border-slate-200 bg-white p-4"><summary class="flex min-h-[44px] cursor-pointer select-none items-center font-semibold">Esperadas en otros días (${otras.length})</summary>${otras.map(e => filaEsperada(st, e, hoy, true)).join('')}</details>` : ''}</div>`;
+}
+
 export function vistaVisitasDia({ st, ui }) {
   const a = ahora(), fecha = ui.vFecha || a.fecha, esHoy = fecha === a.fecha;
   const regs = V.visitasDelDia(st, fecha), recs = V.recorridosDelDia(st, fecha), total = regs.reduce((s, r) => s + r.personas, 0);
@@ -42,7 +61,8 @@ export function vistaVisitasDia({ st, ui }) {
     <div class="my-4 grid grid-cols-3 gap-2 text-center"><div class="rounded-2xl border border-slate-200 bg-white p-3"><b class="block text-2xl tabular-nums">${total}</b><span class="text-xs text-slate-500">${total === 1 ? 'persona' : 'personas'}</span></div>
       <div class="rounded-2xl border border-slate-200 bg-white p-3"><b class="block text-2xl tabular-nums">${regs.length}</b><span class="text-xs text-slate-500">${regs.length === 1 ? 'grupo' : 'grupos'}</span></div>
       <div class="rounded-2xl border border-slate-200 bg-white p-3"><b class="block text-2xl tabular-nums">${recs.length}</b><span class="text-xs text-slate-500">${recs.length === 1 ? 'recorrido' : 'recorridos'}</span></div></div>
-    <button data-a="nueva-visita" class="mb-5 min-h-[56px] w-full rounded-xl bg-blue-700 text-lg font-semibold text-white">+ Registrar visita</button>`;
+    <button data-a="nueva-visita" class="mb-3 min-h-[56px] w-full rounded-xl bg-blue-700 text-lg font-semibold text-white">+ Registrar visita</button>
+    <a href="#/visitas/cargar" class="mb-5 flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-700">Cargar visitas desde un documento</a>${seccionEsperadas(st, fecha, a.fecha)}`;
   if (!regs.length) return cab + vacio(esHoy ? 'Todavía no hay visitas hoy. Toca "Registrar visita" cuando llegue un grupo.' : 'No hay visitas registradas este día.');
   const tarjetasRec = recs.map(rec => {
     const grupos = V.gruposDelRecorrido(st, rec.id), guia = nombreGuia(st, rec.guiaId);
@@ -225,6 +245,7 @@ export function vistaConfigVisitas({ st }) {
       ${tarjeta(`<h2 class="mb-1 font-semibold">Otros datos por visita (opcionales)</h2>
         ${check('v-sexo', '', V_.usarSexo, 'Mujeres y hombres', 'Un conteo aparte de la edad')}
         ${V_.extras.map(x => check('v-extra', `data-id="${x.id}"`, x.activo, esc(x.nombre))).join('')}`)}
+      ${tarjeta(`<a href="#/visitas/cargar" class="flex min-h-[44px] items-center justify-between"><span><b class="block text-sm">Cargar desde un documento</b><span class="text-xs text-slate-500">Excel, CSV o PDF con las visitas esperadas o la lista de medios</span></span><span class="text-slate-400">›</span></a>`)}
       ${tarjeta(`<a href="#/visitas/nombres" class="flex min-h-[44px] items-center justify-between"><span><b class="block text-sm">Instituciones, medios y otros nombres</b><span class="text-xs text-slate-500">Corregir un nombre, unir dos escritos distinto, ocultar</span></span><span class="text-slate-400">›</span></a>`)}
     </div>`;
 }
@@ -247,7 +268,7 @@ export function vistaNombresVisitas({ st, ui }) {
 
 // ================= RUTAS Y ACCIONES =================
 export const RUTAS_VISITAS = {
-  visitas: { v: c => (c.p[1] === 'semana' ? vistaInformeVisitas(c, 'semana') : c.p[1] === 'mes' ? vistaInformeVisitas(c, 'mes') : c.p[1] === 'config' ? vistaConfigVisitas(c) : c.p[1] === 'nombres' ? vistaNombresVisitas(c) : c.p[1] === 'editar' ? vistaSemanaVisitas(c) : vistaVisitasDia(c)), tab: 'visitas' },
+  visitas: { v: c => (c.p[1] === 'semana' ? vistaInformeVisitas(c, 'semana') : c.p[1] === 'mes' ? vistaInformeVisitas(c, 'mes') : c.p[1] === 'config' ? vistaConfigVisitas(c) : c.p[1] === 'nombres' ? vistaNombresVisitas(c) : c.p[1] === 'editar' ? vistaSemanaVisitas(c) : c.p[1] === 'cargar' ? vistaCargar(c) : vistaVisitasDia(c)), tab: 'visitas' },
   visita: { v: vistaVisita, tab: 'visitas' },
 };
 
@@ -261,6 +282,18 @@ export const accionesVisitas = {
     const fecha = d.f || ui.vFecha;                           // día de la tarjeta, o el día que se está viendo
     ui.vForm = formNuevo(st, fecha && fecha !== ahora().fecha ? { fecha, hora: '12:00', rHora: '12:00' } : {});
     location.hash = '#/visita/nueva'; return null;
+  },
+  'v-llegaron': ({ st, ui, d }) => {
+    const e = (st.visitas.esperadas || []).find(x => x.id === Number(d.id)); if (!e) return false;
+    const a = ahora(), hoy = e.fecha === a.fecha, hora = e.hora && !(hoy && e.hora > deMin(a.min)) ? e.hora : (hoy ? deMin(a.min) : '12:00');
+    ui.vVolver = location.hash || '#/visitas';
+    ui.vForm = formNuevo(st, { tipoId: e.tipoId, nombre: e.nombre, personas: e.personas ? String(e.personas) : '', fecha: e.fecha, hora, rHora: hora, esperadaId: e.id });
+    location.hash = '#/visita/nueva'; return null;
+  },
+  'v-quitar-esperada': async ({ st, d }) => {
+    const e = (st.visitas.esperadas || []).find(x => x.id === Number(d.id)); if (!e) return false;
+    const ok = await confirmar({ titulo: '¿Quitar esta visita esperada?', mensaje: `${e.nombre || 'Sin nombre'}, ${fechaCorta(e.fecha)}${e.hora ? ' ' + e.hora : ''}. Solo se quita de las esperadas; no hay nada registrado.`, boton: 'Sí, quitar', peligro: true });
+    if (!ok) return false; I.quitarEsperada(st, e.id); toast('Quitada de las esperadas.'); return true;
   },
   'editar-visita': ({ d, ui }) => { ui.vForm = null; ui.vVolver = location.hash || '#/visitas'; location.hash = `#/visita/${d.id}`; return null; },
   'eliminar-visita': async ({ st, d, ui }) => {
@@ -331,11 +364,13 @@ export const formulariosVisitas = {
     const f = capturarVisita(ui, form), r = V.guardarVisita(st, datosDeForm(f));
     if (r.error) { f.error = r.error; toast(r.error, 'error'); return true; }
     if (submitter && submitter.name === 'otra') {
+      if (f.esperadaId != null) I.quitarEsperada(st, f.esperadaId);
       const rec = f.recorrido === 'nuevo' ? 'r' + r.registro.recorridoId : f.recorrido;
       const pasado = f.fecha !== ahora().fecha;      // en un día pasado se conserva la hora; hoy vuelve a ser "ahora"
       ui.vForm = formNuevo(st, { tipoId: f.tipoId, recorrido: rec, fecha: f.fecha, ...(pasado ? { hora: f.hora, rHora: f.hora } : {}) });
       toast('Guardada. Registra la siguiente.'); window.scrollTo(0, 0); return true;
     }
+    if (f.esperadaId != null) I.quitarEsperada(st, f.esperadaId);
     ui.vForm = null; toast('Visita guardada.'); location.hash = ui.vVolver || '#/visitas'; return true;
   },
 };

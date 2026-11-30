@@ -16,7 +16,7 @@ de avisos, cierre de semana con versiones y motivo, copia de seguridad.
 
 Lógica en `docs/js/`: `horas.js` (cálculo puro), `acciones.js` (cambios), `servicios.js` (consultas),
 `vistas.js` (pantallas), `pdf.js`, `excel.js` (Excel de horas) y el módulo de visitas: `visitas.js` (lógica pura),
-`visitas-vistas.js` (pantallas), `visitas-informes.js` (PDF y Excel de visitas), `atomos.js` (piezas visuales). Pruebas: `node --test pruebas/*.test.js`. Prueba de punta a punta en un
+`visitas-vistas.js` (pantallas), `visitas-informes.js` (PDF y Excel de visitas), `atomos.js` (piezas visuales); y la carga desde documentos: `visitas-importar.js` (lógica pura), `visitas-cargar.js` (pantalla) y `leer-archivo.js` (PDF/Excel/CSV; `vendor/pdf.min.mjs`). Pruebas: `node --test pruebas/*.test.js`. Prueba de punta a punta en un
 celular simulado: `pruebas/e2e-movil.cjs` y `pruebas/e2e-visitas.cjs` (Playwright; servir `docs/` en el puerto 8780). Ver `docs/LEEME.md`.
 
 Lee antes de tocar nada: `documentacion/REQUISITOS.md` (qué se pidió y qué está decidido) y
@@ -44,7 +44,7 @@ Viene **encendido por defecto** y se puede apagar en Ajustes (`visitas.elegido` 
 visita se anota (con o sin recorrido); un recorrido puede juntar varios grupos; el guía sale de la lista de
 personas; tipos de visitante, grupos de edad y extras son **configurables** (no escribir "museo", "escuela"
 ni rangos fijos en el código: los valores por defecto viven en `visitasPorDefecto()` de `store.js`). Validar
-todo antes de crear nombres o recorridos (no dejar efectos si hay error). Probar con `pruebas/visitas.test.js`,
+todo antes de crear nombres o recorridos (no dejar efectos si hay error). Probar con `pruebas/visitas.test.js`, `pruebas/importar.test.js`, `pruebas/e2e-cargar.cjs`,
 `pruebas/excel.test.js` y `pruebas/e2e-visitas.cjs`.
 
 ## Principio de diseño: rápido y simple

@@ -150,6 +150,18 @@ Viene **encendido por defecto** (pestaña **Visitas**); se puede apagar en Ajust
 - **Cualquier día:** se pueden agregar, corregir y eliminar visitas de días pasados, desde el día (flechas) o desde la
   "semana completa" (Visitas → Semana → "Registrar o corregir las visitas de esta semana"): una tarjeta por día, con
   "+ Agregar" y cada visita editable. Cada cambio se guarda al momento (no hay cierre de semana en visitas).
+- **Cargar desde un documento** (Visitas → "Cargar visitas desde un documento"; también en Configurar visitas): para
+  registrar a mano lo menos posible. Se elige un **Excel, CSV, PDF con texto o texto pegado** (todo se lee en el
+  teléfono; el PDF con `vendor/pdf.min.mjs`). El lector reconoce la tabla de sesiones (fecha, hora, cantidad,
+  observación), listas de medios/instituciones con "(N acreditaciones)" y columnas Fecha, Hora, Tipo, Nombre,
+  Personas, Observaciones (hay plantilla de Excel descargable). Siempre hay **vista previa** antes de guardar: cada fila
+  sale como Listo, Revisar (nombre parecido), Ya está (repetida) o Error; se puede marcar, cambiar el tipo, corregir
+  o tomar el nombre ya existente. Resultado: las filas **con fecha** quedan como **visitas esperadas**
+  (`visitas.esperadas`): salen en su día con el botón "Llegaron", que abre el registro con fecha, hora, nombre y
+  personas ya puestos (se confirma o se corrige la cantidad real); las filas **sin fecha** solo agregan el nombre a la
+  lista. Cada carga se puede **deshacer** (quita lo pendiente y los nombres sin visitas; lo ya registrado no se toca).
+  Lógica en `visitas-importar.js`, pantalla en `visitas-cargar.js`, lectura de archivos en `leer-archivo.js`.
+  Un PDF escaneado (foto) no se puede leer; Word se pega como texto.
 - La misma persona y el mismo teléfono llevan visitas y asistencia; entra en la copia de seguridad.
 
 ## Pendientes por definir

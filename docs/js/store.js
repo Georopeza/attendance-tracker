@@ -23,6 +23,8 @@ export function visitasPorDefecto() {
     extras: [{ id: 'disc', nombre: 'Personas con discapacidad', activo: false }, { id: 'ext', nombre: 'Visitantes extranjeros', activo: false }],
     registros: [],       // { id, fecha, hora, tipoId, entidadId|null, personas, edades:{id:n}, sexos:{id:n}, extras:{id:n}, recorridoId|null }
     recorridos: [],      // { id, fecha, hora, guiaId|null }  (un recorrido puede juntar varios grupos)
+    esperadas: [],       // { id, fecha, hora:'HH:MM'|'', tipoId, nombre, personas, nota }: visitas esperadas (de un documento); se confirman al llegar
+    cargas: [],          // { id, archivo, creada, esperadas:[ids], entidades:[ids] }: cargas desde documentos (para deshacer)
   };
 }
 
