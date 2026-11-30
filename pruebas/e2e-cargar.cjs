@@ -90,6 +90,16 @@ const esp = ms => new Promise(r => setTimeout(r, ms));
   await page.setInputFiles('input[type=file]', { name: 'informe.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdf) }); await esp(1500);
   ok(await page.locator('h1:has-text("Revisa antes de cargar")').count() === 1, 'un PDF se lee en el teléfono (sin internet)');
   ok(await page.locator('text=Visitas esperadas (2)').count() === 1 && await page.locator('text=Canal Uno').count() >= 1, 'el PDF dio 2 sesiones y los nombres');
+  // desde Drive o WhatsApp el archivo puede llegar sin extensión ni tipo: se reconoce por su contenido
+  await page.click('button:text-is("Elegir otro archivo")'); await esp(200);
+  await page.setInputFiles('input[type=file]', { name: 'documento-compartido', mimeType: '', buffer: Buffer.from(pdf) }); await esp(1500);
+  ok(await page.locator('text=Visitas esperadas (2)').count() === 1, 'un PDF sin extensión también se lee');
+  await page.click('button:text-is("Elegir otro archivo")'); await esp(200);
+  await page.setInputFiles('input[type=file]', { name: 'archivo', mimeType: '', buffer: Buffer.from(xlsx) }); await esp(600);
+  ok(await page.locator('text=Visitas esperadas (5)').count() === 1, 'un Excel sin extensión también se lee');
+  await page.click('button:text-is("Elegir otro archivo")'); await esp(200);
+  await page.setInputFiles('input[type=file]', { name: 'raro.bin', mimeType: '', buffer: Buffer.from([1, 2, 3, 4]) }); await esp(500);
+  ok(await page.locator('text=No encontré visitas ni nombres en «raro.bin»').count() === 1, 'si no se entiende, el motivo se ve en la pantalla');
   await page.screenshot({ path: `${OUT}/4-pdf.png`, fullPage: true });
   ok(errores.length === 0, 'sin errores en consola' + (errores.length ? ': ' + errores.join(' | ') : ''));
   await browser.close();

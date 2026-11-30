@@ -19,6 +19,7 @@ const ESTADOS = {
 function pantallaElegir(st, ui) {
   const cargas = (st.visitas.cargas || []).slice().reverse();
   return `${titulo('Cargar desde un documento', 'Elige el archivo con las visitas que se esperan o con la lista de instituciones y medios. Antes de guardar nada verás una vista previa para revisar.')}
+  ${ui.impError ? `<div class="mb-3 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-900"><b class="block">${esc(ui.impError.titulo)}</b>${esc(ui.impError.detalle)}</div>` : ''}
   <div class="space-y-3">
     ${tarjeta(`<label class="flex min-h-[56px] cursor-pointer items-center justify-center rounded-xl bg-blue-700 px-4 text-center text-base font-semibold text-white">Elegir un archivo
       <input type="file" accept=".xlsx,.xls,.csv,.pdf,.txt,application/pdf" data-a="imp-archivo" class="sr-only"></label>
@@ -86,8 +87,8 @@ export function vistaCargar({ st, ui }) {
 }
 
 function cargarPiezas(st, ui, r, archivo) {
-  if (!r.piezas.length) { toast(r.avisos[0] || 'No encontré nada que cargar.', 'error'); return false; }
-  ui.imp = { archivo, avisos: r.avisos, filas: I.armarFilas(st, r.piezas) }; window.scrollTo(0, 0); return true;
+  if (!r.piezas.length) { ui.impError = { titulo: `No encontré visitas ni nombres en «${archivo}».`, detalle: r.avisos[0] || 'Prueba con un Excel con las columnas Fecha, Hora, Nombre y Personas, o pega el texto.' }; return false; }
+  ui.impError = null; ui.imp = { archivo, avisos: r.avisos, filas: I.armarFilas(st, r.piezas) }; window.scrollTo(0, 0); return true;
 }
 const fila = (ui, d) => ui.imp.filas.find(f => f.id === Number(d.id));
 const reevaluar = (st, f) => { I.evaluar(st, f); if (f.estado === 'error' || f.estado === 'repetido') f.sel = false; else if (f.estado === 'nuevo' || f.estado === 'parecido') f.sel = f.sel !== false; };
@@ -95,16 +96,22 @@ const reevaluar = (st, f) => { I.evaluar(st, f); if (f.estado === 'error' || f.e
 export const accionesCargar = {
   'imp-archivo': async ({ st, ui, el }) => {
     const archivo = el.files && el.files[0]; if (!archivo) return false;
-    try { const r = await leerArchivo(archivo); el.value = ''; return cargarPiezas(st, ui, r, archivo.name); }
-    catch (e) { console.error(e); el.value = ''; toast('No pude leer ese archivo. Prueba con un Excel o pega el texto.', 'error'); return false; }
+    ui.impError = null;
+    try { const r = await leerArchivo(archivo); el.value = ''; return cargarPiezas(st, ui, r, archivo.name || 'el archivo'); }
+    catch (e) {
+      console.error(e); el.value = '';
+      ui.impError = { titulo: 'No pude leer ese archivo.', detalle: `${e && e.message ? e.message : e}. Prueba con un Excel, o abre el documento, copia el contenido y pégalo como texto.` };
+      return false;
+    }
   },
   'imp-texto': ({ st, ui }) => {
     const t = (document.getElementById('imp-texto') || {}).value || '';
     if (!t.trim()) { toast('Pega primero el texto.', 'error'); return false; }
+    ui.impError = null;
     const r = I.leerTexto(t);
     return cargarPiezas(st, ui, r.piezas.length ? r : I.leerTabla(t.split(/\r?\n/).map(l => l.split(/\t|;/))), 'Texto pegado');
   },
-  'imp-cancelar': ({ ui }) => { ui.imp = null; return false; },
+  'imp-cancelar': ({ ui }) => { ui.imp = null; ui.impError = null; return false; },
   'imp-sel': ({ st, ui, d, el }) => { const f = fila(ui, d); f.sel = el.checked; return false; },
   'imp-todos': ({ ui, d }) => {
     const grupos = []; ui.imp.filas.filter(f => f.tipoPieza === 'nombre').forEach(f => { if (!grupos.includes(f.grupo || '')) grupos.push(f.grupo || ''); });

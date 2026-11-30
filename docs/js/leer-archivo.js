@@ -44,17 +44,24 @@ export function filasDeCsv(texto) {
   return filas;
 }
 
-/** archivo: un File del navegador. Devuelve { piezas, avisos }. */
+/** archivo: un File del navegador. Devuelve { piezas, avisos }.
+ *  El tipo se reconoce por el contenido (no solo por la extensión): desde Drive o WhatsApp el archivo a veces llega sin extensión. */
 export async function leerArchivo(archivo) {
-  const nombre = archivo.name.toLowerCase();
-  if (nombre.endsWith('.pdf') || archivo.type === 'application/pdf') {
+  const nombre = (archivo.name || '').toLowerCase();
+  const bytes = new Uint8Array(await archivo.arrayBuffer());
+  const empieza = txt => txt.split('').every((ch, i) => bytes[i] === ch.charCodeAt(0));
+  const esPdf = empieza('%PDF') || nombre.endsWith('.pdf') || archivo.type === 'application/pdf';
+  const esZip = empieza('PK');                                           // .xlsx, .xlsm y .ods son archivos zip
+  const esViejo = bytes[0] === 0xD0 && bytes[1] === 0xCF;                // .xls antiguo
+  if (esPdf) {
     const pdfjs = await import('../vendor/pdf.min.mjs');
     pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdf.worker.min.mjs', import.meta.url).href;
-    return leerTexto(await textoDePdf(new Uint8Array(await archivo.arrayBuffer()), pdfjs));
+    return leerTexto(await textoDePdf(bytes, pdfjs));
   }
-  if (/\.(xlsx|xlsm|xls|ods)$/.test(nombre)) {
-    const X = window.XLSX; if (!X) throw new Error('No se cargó el lector de Excel.');
-    const libro = X.read(new Uint8Array(await archivo.arrayBuffer()), { type: 'array' });
+  if (esZip || esViejo || /\.(xlsx|xlsm|xls|ods)$/.test(nombre)) {
+    if (esZip && /\.docx$/.test(nombre)) return { piezas: [], avisos: ['Los Word (.docx) no se leen directo: abre el documento, copia el contenido y pégalo como texto.'] };
+    const X = window.XLSX; if (!X) throw new Error('No se cargó el lector de Excel. Cierra la app y ábrela otra vez con internet.');
+    const libro = X.read(bytes, { type: 'array' });
     const piezas = [], avisos = [];
     for (const hoja of libro.SheetNames) {
       const filas = X.utils.sheet_to_json(libro.Sheets[hoja], { header: 1, raw: true, defval: '' });
@@ -65,7 +72,8 @@ export async function leerArchivo(archivo) {
     if (!piezas.length && !avisos.length) avisos.push('Ninguna hoja tiene encabezados como Fecha, Hora, Nombre, Personas.');
     return { piezas, avisos };
   }
-  const texto = await archivo.text();
+  const texto = new TextDecoder('utf-8').decode(bytes);
   if (nombre.endsWith('.csv')) return leerTabla(filasDeCsv(texto));
-  return leerTexto(texto);
+  const r = leerTexto(texto);
+  return r.piezas.length ? r : leerTabla(filasDeCsv(texto));
 }
