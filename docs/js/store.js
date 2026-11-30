@@ -22,7 +22,7 @@ export function visitasPorDefecto() {
     sexos: [{ id: 'm', nombre: 'Mujeres' }, { id: 'h', nombre: 'Hombres' }],
     extras: [{ id: 'disc', nombre: 'Personas con discapacidad', activo: false }, { id: 'ext', nombre: 'Visitantes extranjeros', activo: false }],
     registros: [],       // { id, fecha, hora, tipoId, entidadId|null, personas, edades:{id:n}, sexos:{id:n}, extras:{id:n}, recorridoId|null }
-    recorridos: [],      // { id, fecha, hora, guiaId|null }  (un recorrido puede juntar varios grupos)
+    recorridos: [],      // { id, fecha, hora, guiaIds:[ids de personas] }  (un recorrido puede juntar varios grupos y tener varios guías)
     esperadas: [],       // { id, fecha, hora:'HH:MM'|'', tipoId, nombre, personas, nota }: visitas esperadas (de un documento); se confirman al llegar
     cargas: [],          // { id, archivo, creada, esperadas:[ids], entidades:[ids] }: cargas desde documentos (para deshacer)
   };
@@ -51,6 +51,8 @@ export function conPorDefecto(d) {
   const base = estadoInicial();
   const visitas = { ...base.visitas, ...(d.visitas || {}) };
   if (!visitas.elegido) visitas.activo = true;    // si nunca se eligió, rige lo de fábrica: encendido
+  // versiones anteriores: un solo guía (guiaId) -> varios (guiaIds)
+  visitas.recorridos = (visitas.recorridos || []).map(({ guiaId, ...r }) => ({ ...r, guiaIds: Array.isArray(r.guiaIds) ? r.guiaIds : (guiaId != null ? [guiaId] : []) }));
   return { ...base, ...d, ajustes: { ...base.ajustes, ...(d.ajustes || {}) }, visitas };
 }
 

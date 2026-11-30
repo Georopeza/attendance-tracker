@@ -21,6 +21,11 @@ function campoHtml(c) {
   if (c.t === 'select') {
     return `<div>${etiqueta}<select id="${id}" name="${c.n}" class="${CLASE_CAMPO}" ${req}>${c.op.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(c.v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
   }
+  if (c.t === 'checks') {
+    const marcadas = (c.v || []).map(String);
+    return `<fieldset><legend class="mb-1 text-sm text-slate-600">${esc(c.l)}</legend><div class="space-y-2">${c.op.length ? c.op.map(([v, l]) =>
+      `<label class="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-xl border border-slate-300 bg-white px-3 has-[:checked]:border-blue-700 has-[:checked]:bg-blue-50"><input type="checkbox" name="${c.n}" value="${esc(v)}" ${marcadas.includes(String(v)) ? 'checked' : ''} class="h-5 w-5 accent-blue-700"><span class="text-sm">${esc(l)}</span></label>`).join('') : `<p class="text-sm text-slate-500">${esc(c.vacio || '')}</p>`}</div></fieldset>`;
+  }
   if (c.t === 'dias') {
     const dias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
     return `<fieldset><legend class="mb-1 text-sm text-slate-600">${esc(c.l)}</legend><div class="flex flex-wrap gap-2">${dias.map((d, i) =>

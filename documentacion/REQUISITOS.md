@@ -137,7 +137,7 @@ Viene **encendido por defecto** (pestaña **Visitas**); se puede apagar en Ajust
   *Particulares*; se agregan otros a mano: empresa, gobierno…). Los tipos "con nombre" piden el nombre
   (se elige de una lista que se llena sola; se pueden corregir, unir y ocultar). *Particulares* no tiene nombre.
 - **Siempre** se anota la visita, haga recorrido o no, con el número de personas.
-- **Recorrido** = visita guiada, con hora y guía (el guía sale de la lista de personas de la asistencia). Un recorrido
+- **Recorrido** = visita guiada, con hora y **uno o varios guías** (salen de la lista de personas de la asistencia; en los informes cada guía suma el recorrido completo, así que la suma por guía puede pasar del total de recorridos). Un recorrido
   puede juntar **varios grupos**. Un recorrido sin grupos desaparece.
 - **Detalle opcional:** por edad (por defecto Niños 0–12, Adolescentes 13–17, Adultos 18–59, Adultos mayores
   60+; editables), por sexo (Mujeres/Hombres, aparte de la edad) y extras (personas con discapacidad, visitantes

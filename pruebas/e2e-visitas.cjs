@@ -37,7 +37,7 @@ const esp = ms => new Promise(r => setTimeout(r, ms));
     if (nombre) await page.fill('#v-nombre', nombre);
     if (personas) await page.fill('#v-personas', String(personas));
     if (edades) { await page.click('summary:has-text("Detallar por edad")'); for (const [k, v] of Object.entries(edades)) await page.fill(`input[name="edad-${k}"]`, String(v)); }
-    if (recorrido === 'nuevo') { await page.click('label:has-text("Nuevo recorrido")'); await esp(150); if (hora) await page.fill('#v-rhora', hora); if (guia) await page.selectOption('#v-rguia', { label: guia }); }
+    if (recorrido === 'nuevo') { await page.click('label:has-text("Nuevo recorrido")'); await esp(150); if (hora) await page.fill('#v-rhora', hora); for (const g of [].concat(guia || [])) await page.locator('label:has(input[name=rGuia])', { hasText: g }).click(); }
     if (recorrido && recorrido.startsWith('unir')) await page.click(`label:has-text("${recorrido.slice(5)}")`);
     if (foto) await page.screenshot({ path: `${OUT}/${foto}.png`, fullPage: true });
     await page.click(otra ? 'button:has-text("Guardar y registrar otra")' : 'form >> button:text-is("Guardar")'); await esp(300);
@@ -48,9 +48,9 @@ const esp = ms => new Promise(r => setTimeout(r, ms));
   await page.click('form >> button:text-is("Guardar")'); await esp(200);
   ok(await page.locator('#toast').textContent().then(t => /nombre/i.test(t)), 'no deja guardar sin nombre');
   await page.goBack(); await esp(200);
-  await registrar({ nombre: 'Escuela Bolívar', edades: { ninos: 20, adultos: 5 }, recorrido: 'nuevo', hora: '10:30', guia: 'Ana Pérez', foto: 'formulario' });
+  await registrar({ nombre: 'Escuela Bolívar', edades: { ninos: 20, adultos: 5 }, recorrido: 'nuevo', hora: '10:30', guia: ['Ana Pérez', 'Luis Mora'], foto: 'formulario' });
   ok(await page.locator('text=Escuela Bolívar').count() === 1 && await page.locator('text=Recorrido 10:30').count() === 1, 'se guardó la institución dentro de un recorrido de las 10:30');
-  ok(await page.locator('text=Guía: Ana Pérez').count() === 1, 'el guía sale en el recorrido');
+  ok(await page.locator('text=Guías: Ana Pérez, Luis Mora').count() === 1, 'los dos guías salen en el recorrido');
   await page.screenshot({ path: `${OUT}/dia-1.png` });
 
   // --- segundo grupo: un medio que se une al mismo recorrido

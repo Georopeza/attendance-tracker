@@ -12,6 +12,9 @@ const err = error => ({ error });
 const ok = (x = {}) => ({ ok: true, ...x });
 const norm = s => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ');
 const entero = v => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : 0; };
+/** Guías de un recorrido como lista de ids sin repetir (acepta ids sueltos, textos o vacío). */
+const listaGuias = v => [...new Set([].concat(v == null ? [] : v).map(Number).filter(n => Number.isInteger(n) && n > 0))];
+export const guiasDe = rec => (Array.isArray(rec.guiaIds) ? rec.guiaIds : (rec.guiaId != null ? [rec.guiaId] : []));
 const suma = o => Object.values(o || {}).reduce((s, n) => s + n, 0);
 
 // ---------- consultas básicas ----------
@@ -47,7 +50,7 @@ function limpiarConteos(entrada, ids) {
 }
 
 /** d: { id?, fecha, hora:'HH:MM', tipoId, nombre, personas, edades:{id:n}, sexos:{id:n}, extras:{id:n},
- *       recorrido:{ modo:'ninguno'|'nuevo'|'existente', id?, hora?:'HH:MM', guiaId? } } */
+ *       recorrido:{ modo:'ninguno'|'nuevo'|'existente', id?, hora?:'HH:MM', guiaIds?:[ids] } } */
 export function guardarVisita(st, d) {
   const a = ahora(), V = st.visitas;
   const tipo = tipoDe(st, d.tipoId);
@@ -81,7 +84,7 @@ export function guardarVisita(st, d) {
   } else if (r.modo === 'nuevo') {
     const rh = /^\d{2}:\d{2}$/.test(r.hora || '') ? aMin(r.hora) : hora;
     if (fecha === a.fecha && rh > a.min) return err('La hora del recorrido todavía no ha llegado.');
-    nuevoRec = { id: nuevoId(st), fecha, hora: rh, guiaId: r.guiaId ? Number(r.guiaId) : null };
+    nuevoRec = { id: nuevoId(st), fecha, hora: rh, guiaIds: listaGuias(r.guiaIds) };
     recorridoId = nuevoRec.id;
   }
   // todo está validado: ahora sí se crean el nombre y el recorrido nuevos
@@ -107,13 +110,13 @@ export function eliminarVisita(st, id) {
 }
 
 // ---------- recorridos ----------
-export function editarRecorrido(st, id, { hora, guiaId }) {
+export function editarRecorrido(st, id, { hora, guiaIds }) {
   const rec = st.visitas.recorridos.find(r => r.id === id);
   if (!rec) return err('Ese recorrido ya no existe.');
   if (!/^\d{2}:\d{2}$/.test(hora || '')) return err('Indica la hora.');
   const min = aMin(hora);
   if (rec.fecha === ahora().fecha && min > ahora().min) return err('Esa hora todavía no ha llegado.');
-  rec.hora = min; rec.guiaId = guiaId ? Number(guiaId) : null;
+  rec.hora = min; rec.guiaIds = listaGuias(guiaIds);
   return ok();
 }
 /** Quita el recorrido; sus grupos siguen registrados, sin recorrido. */
@@ -225,11 +228,15 @@ export function resumenVisitas(st, desde, hasta) {
   // recorridos
   const enRec = regs.filter(r => r.recorridoId != null && recDe.has(r.recorridoId));
   const personasEnRec = enRec.reduce((s, r) => s + r.personas, 0);
-  const guiaNombre = id => (id == null ? 'Sin guía' : ((st.empleados.find(e => e.id === id) || {}).nombre || 'Guía eliminado'));
+  const guiaNombre = id => ((st.empleados.find(e => e.id === id) || {}).nombre || 'Guía eliminado');
+  const guiasTxt = rec => (guiasDe(rec).length ? guiasDe(rec).map(guiaNombre).join(', ') : 'Sin guía');
+  // por guía: cada guía de un recorrido suma ese recorrido completo (con varios guías, la suma pasa del total real)
   const porGuia = new Map();
   for (const rec of recs) {
-    const k = rec.guiaId == null ? 'sin' : rec.guiaId, g = porGuia.get(k) || { guia: guiaNombre(rec.guiaId), recorridos: 0, personas: 0 };
-    g.recorridos++; g.personas += personasDelRecorrido(st, rec.id); porGuia.set(k, g);
+    for (const id of (guiasDe(rec).length ? guiasDe(rec) : ['sin'])) {
+      const g = porGuia.get(id) || { guia: id === 'sin' ? 'Sin guía' : guiaNombre(id), recorridos: 0, personas: 0 };
+      g.recorridos++; g.personas += personasDelRecorrido(st, rec.id); porGuia.set(id, g);
+    }
   }
 
   // nombres (instituciones, medios…) con su cantidad de visitas, personas y recorridos
@@ -249,7 +256,7 @@ export function resumenVisitas(st, desde, hasta) {
   }));
 
   const listaRec = recs.slice().sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora - b.hora || a.id - b.id).map(rec => ({
-    id: rec.id, fecha: rec.fecha, hora: rec.hora, guia: guiaNombre(rec.guiaId), personas: personasDelRecorrido(st, rec.id),
+    id: rec.id, fecha: rec.fecha, hora: rec.hora, guia: guiasTxt(rec), personas: personasDelRecorrido(st, rec.id),
     grupos: gruposDelRecorrido(st, rec.id).map(g => nombreVisita(st, g)),
   }));
   return {
@@ -258,7 +265,7 @@ export function resumenVisitas(st, desde, hasta) {
     entidades, dias,
     detalle: regs.slice().sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora - b.hora || a.id - b.id).map(r => {
       const rec = r.recorridoId != null ? recDe.get(r.recorridoId) : null;
-      return { ...r, tipo: (tipoDe(st, r.tipoId) || {}).nombre || '', nombre: nombreVisita(st, r), recorrido: rec ? rec : null, guia: rec ? guiaNombre(rec.guiaId) : '' };
+      return { ...r, tipo: (tipoDe(st, r.tipoId) || {}).nombre || '', nombre: nombreVisita(st, r), recorrido: rec ? rec : null, guia: rec ? guiasTxt(rec) : '' };
     }),
   };
 }

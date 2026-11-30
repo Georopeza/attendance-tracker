@@ -50,7 +50,7 @@ test('el detalle por edad suma el total; sexo y extras son opcionales', () => {
 
 test('recorridos con varios grupos; promedio; y un recorrido sin grupos desaparece', () => {
   const st = nuevo(); st.empleados.push({ id: 7, nombre: 'Ana Pérez', archivado: false });
-  const a = V.guardarVisita(st, visita({ recorrido: { modo: 'nuevo', hora: '10:30', guiaId: 7 } })).registro;
+  const a = V.guardarVisita(st, visita({ recorrido: { modo: 'nuevo', hora: '10:30', guiaIds: [7] } })).registro;
   const recId = a.recorridoId;
   assert.ok(V.guardarVisita(st, { tipoId: 'medio', nombre: 'Canal Regional', personas: 3, hora: '10:20', recorrido: { modo: 'existente', id: recId } }).ok);
   assert.ok(V.guardarVisita(st, { tipoId: 'part', personas: 6, hora: '12:00', recorrido: { modo: 'ninguno' } }).ok);
@@ -67,12 +67,28 @@ test('recorridos con varios grupos; promedio; y un recorrido sin grupos desapare
   assert.equal(V.recorridosDelDia(st, HOY).length, 0);
 });
 
+test('un recorrido con varios guías: cada guía suma el recorrido; se editan; y los datos viejos con un solo guía se migran', () => {
+  const st = nuevo(); st.empleados.push({ id: 7, nombre: 'Ana Pérez', archivado: false }, { id: 8, nombre: 'Luis Mora', archivado: false });
+  const a = V.guardarVisita(st, visita({ recorrido: { modo: 'nuevo', hora: '10:30', guiaIds: ['7', 8, 8, 'x'] } })).registro;
+  assert.deepEqual(V.guiasDe(st.visitas.recorridos[0]), [7, 8]);                       // sin repetir ni basura
+  const res = V.resumenVisitas(st, HOY, HOY);
+  assert.equal(res.listaRecorridos[0].guia, 'Ana Pérez, Luis Mora');
+  assert.deepEqual(res.recorridos.porGuia.map(g => [g.guia, g.recorridos, g.personas]).sort(), [['Ana Pérez', 1, 25], ['Luis Mora', 1, 25]]);
+  assert.equal(res.recorridos.n, 1);                                                      // sigue siendo un solo recorrido
+  assert.ok(V.editarRecorrido(st, a.recorridoId, { hora: '10:30', guiaIds: [8] }).ok);
+  assert.deepEqual(V.guiasDe(st.visitas.recorridos[0]), [8]);
+  assert.equal(V.resumenVisitas(st, HOY, HOY).detalle[0].guia, 'Luis Mora');
+  const viejo = conPorDefecto({ visitas: { recorridos: [{ id: 1, fecha: HOY, hora: 600, guiaId: 7 }, { id: 2, fecha: HOY, hora: 700, guiaId: null }] } });
+  assert.deepEqual(viejo.visitas.recorridos.map(r => r.guiaIds), [[7], []]);
+  assert.ok(!('guiaId' in viejo.visitas.recorridos[0]));
+});
+
 test('un recorrido es del mismo día; se puede editar y quitar sin perder los grupos', () => {
   const st = nuevo();
   const a = V.guardarVisita(st, visita({ recorrido: { modo: 'nuevo', hora: '10:30' } })).registro;
   assert.match(V.guardarVisita(st, visita({ fecha: '2026-11-25', recorrido: { modo: 'existente', id: a.recorridoId } })).error, /otro día/);
   assert.match(V.guardarVisita(st, visita({ recorrido: { modo: 'existente', id: 999 } })).error, /ya no existe/);
-  assert.ok(V.editarRecorrido(st, a.recorridoId, { hora: '10:45', guiaId: '' }).ok);
+  assert.ok(V.editarRecorrido(st, a.recorridoId, { hora: '10:45', guiaIds: [] }).ok);
   assert.equal(st.visitas.recorridos[0].hora, 10 * 60 + 45);
   assert.match(V.editarRecorrido(st, a.recorridoId, { hora: '23:00' }).error, /todavía/);
   V.eliminarRecorrido(st, a.recorridoId);

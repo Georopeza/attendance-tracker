@@ -24,7 +24,7 @@ function detalleCorto(st, r) {
   for (const x of st.visitas.extras) if ((r.extras || {})[x.id]) partes.push(`${r.extras[x.id]} ${x.nombre.toLowerCase()}`);
   return partes.join(' · ');
 }
-const nombreGuia = (st, id) => (id == null ? '' : (S.empleado(st, id) || { nombre: '' }).nombre);
+const nombresGuias = (st, rec) => V.guiasDe(rec).map(id => (S.empleado(st, id) || { nombre: '' }).nombre).filter(Boolean).join(', ');
 
 // ================= DÍA =================
 function filaGrupo(st, r, conRecorrido = false) {
@@ -65,9 +65,9 @@ export function vistaVisitasDia({ st, ui }) {
     <a href="#/visitas/cargar" class="mb-5 flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-700">Cargar visitas desde un documento</a>${seccionEsperadas(st, fecha, a.fecha)}`;
   if (!regs.length) return cab + vacio(esHoy ? 'Todavía no hay visitas hoy. Toca "Registrar visita" cuando llegue un grupo.' : 'No hay visitas registradas este día.');
   const tarjetasRec = recs.map(rec => {
-    const grupos = V.gruposDelRecorrido(st, rec.id), guia = nombreGuia(st, rec.guiaId);
+    const grupos = V.gruposDelRecorrido(st, rec.id), guia = nombresGuias(st, rec);
     return `<section class="rounded-2xl border border-slate-200 bg-white p-4">
-      <div class="mb-1 flex items-start justify-between gap-2"><div><b>Recorrido ${deMin(rec.hora)}</b><span class="block text-xs text-slate-500">${guia ? 'Guía: ' + esc(guia) : 'Sin guía anotado'} · ${plural(grupos.length, 'grupo', 'grupos')} · ${personasTxt(V.personasDelRecorrido(st, rec.id))}</span></div>
+      <div class="mb-1 flex items-start justify-between gap-2"><div><b>Recorrido ${deMin(rec.hora)}</b><span class="block text-xs text-slate-500">${guia ? (V.guiasDe(rec).length > 1 ? 'Guías: ' : 'Guía: ') + esc(guia) : 'Sin guía anotado'} · ${plural(grupos.length, 'grupo', 'grupos')} · ${personasTxt(V.personasDelRecorrido(st, rec.id))}</span></div>
         <div class="flex flex-none gap-1">${boton('Editar', `data-a="editar-recorrido" data-id="${rec.id}"`, 'border border-slate-300 bg-white !px-3 !text-xs')}${boton('Quitar', `data-a="quitar-recorrido" data-id="${rec.id}"`, 'border border-slate-300 bg-white !px-3 !text-xs')}</div></div>
       ${grupos.map(g => filaGrupo(st, g)).join('')}</section>`;
   }).join('');
@@ -78,13 +78,13 @@ export function vistaVisitasDia({ st, ui }) {
 // ================= FORMULARIO DE VISITA =================
 function formNuevo(st, base = {}) {
   const a = ahora(), tipos = V.tiposActivos(st);
-  return { id: null, tipoId: (tipos[0] || {}).id, nombre: '', personas: '', edades: {}, sexos: {}, extras: {}, recorrido: 'ninguno', rHora: deMin(a.min), rGuia: '', fecha: a.fecha, hora: deMin(a.min), error: '', ...base };
+  return { id: null, tipoId: (tipos[0] || {}).id, nombre: '', personas: '', edades: {}, sexos: {}, extras: {}, recorrido: 'ninguno', rHora: deMin(a.min), rGuias: [], fecha: a.fecha, hora: deMin(a.min), error: '', ...base };
 }
 function formDe(st, r) {
   const rec = r.recorridoId != null ? st.visitas.recorridos.find(x => x.id === r.recorridoId) : null;
   const strs = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, String(v)]));
   return { id: r.id, tipoId: r.tipoId, nombre: r.entidadId != null ? (V.entidadDe(st, r.entidadId) || { nombre: '' }).nombre : '', personas: String(r.personas), edades: strs(r.edades), sexos: strs(r.sexos), extras: strs(r.extras),
-    recorrido: rec ? 'r' + rec.id : 'ninguno', rHora: rec ? deMin(rec.hora) : deMin(r.hora), rGuia: rec && rec.guiaId != null ? String(rec.guiaId) : '', fecha: r.fecha, hora: deMin(r.hora), error: '' };
+    recorrido: rec ? 'r' + rec.id : 'ninguno', rHora: rec ? deMin(rec.hora) : deMin(r.hora), rGuias: rec ? V.guiasDe(rec).map(String) : [], fecha: r.fecha, hora: deMin(r.hora), error: '' };
 }
 
 /** Lee el formulario abierto y lo guarda en ui.vForm (así no se pierde nada al cambiar de tipo o de recorrido). */
@@ -92,7 +92,7 @@ export function capturarVisita(ui, form) {
   const f = new FormData(form), prev = ui.vForm || {}, g = (k, defecto) => (f.has(k) ? String(f.get(k)) : defecto);
   const mapa = pre => { const o = {}; for (const [k, v] of f.entries()) if (k.startsWith(pre)) o[k.slice(pre.length)] = String(v); return o; };
   ui.vForm = { ...prev, tipoId: g('tipoId', prev.tipoId), nombre: g('nombre', prev.nombre), personas: g('personas', prev.personas), edades: mapa('edad-'), sexos: mapa('sexo-'), extras: mapa('extra-'),
-    recorrido: g('recorrido', prev.recorrido), rHora: g('rHora', prev.rHora), rGuia: g('rGuia', prev.rGuia), fecha: g('fecha', prev.fecha), hora: g('hora', prev.hora) };
+    recorrido: g('recorrido', prev.recorrido), rHora: g('rHora', prev.rHora), rGuias: f.has('rHora') ? f.getAll('rGuia').map(String) : (prev.rGuias || []), fecha: g('fecha', prev.fecha), hora: g('hora', prev.hora) };
   return ui.vForm;
 }
 const sumaMapa = o => Object.values(o || {}).reduce((s, v) => s + (Number(v) || 0), 0);
@@ -146,11 +146,10 @@ export function vistaVisita({ st, ui, p }) {
       ${radio('recorrido', 'ninguno', f.recorrido === 'ninguno', 'Sin recorrido')}
       ${radio('recorrido', 'nuevo', f.recorrido === 'nuevo', 'Nuevo recorrido')}
       ${recsDia.map(r => radio('recorrido', 'r' + r.id, f.recorrido === 'r' + r.id, `Unir al recorrido de las ${deMin(r.hora)}`,
-        `${nombreGuia(st, r.guiaId) ? 'Guía: ' + esc(nombreGuia(st, r.guiaId)) + ' · ' : ''}${personasTxt(V.personasDelRecorrido(st, r.id))}`)).join('')}</div>
+        `${nombresGuias(st, r) ? (V.guiasDe(r).length > 1 ? 'Guías: ' : 'Guía: ') + esc(nombresGuias(st, r)) + ' · ' : ''}${personasTxt(V.personasDelRecorrido(st, r.id))}`)).join('')}</div>
       ${f.recorrido === 'nuevo' ? `<div class="mt-3 grid grid-cols-2 gap-3"><div><label for="v-rhora" class="mb-1 block text-xs text-slate-600">Hora del recorrido</label>
         <input id="v-rhora" name="rHora" type="time" value="${esc(f.rHora)}" class="w-full rounded-lg border border-slate-300 px-2 py-2.5"></div>
-        <div><label for="v-rguia" class="mb-1 block text-xs text-slate-600">Guía</label><select id="v-rguia" name="rGuia" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2.5">
-        <option value="">Sin guía</option>${guias.map(g => `<option value="${g.id}" ${String(g.id) === String(f.rGuia) ? 'selected' : ''}>${esc(g.nombre)}</option>`).join('')}</select></div></div>
+        </div><fieldset class="mt-3"><legend class="mb-1 text-xs text-slate-600">Guías (puedes marcar varios)</legend><div class="grid gap-2">${guias.map(g => `<label class="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-xl border border-slate-300 bg-white px-3 has-[:checked]:border-blue-700 has-[:checked]:bg-blue-50"><input type="checkbox" name="rGuia" value="${g.id}" ${(f.rGuias || []).includes(String(g.id)) ? 'checked' : ''} class="h-5 w-5 accent-blue-700"><span class="text-sm">${esc(g.nombre)}</span></label>`).join('')}</div></fieldset>
         ${guias.length ? '' : '<p class="mt-2 text-xs text-slate-500">Los guías salen de la lista de personas (Más → Personas).</p>'}` : ''}`)}
     ${tarjeta(`<details><summary class="flex min-h-[44px] cursor-pointer select-none items-center text-sm font-medium text-slate-700">Fecha y hora: ${f.fecha === ahora().fecha ? 'hoy' : fechaCompleta(f.fecha)}, ${esc(f.hora)}</summary>
       <div class="grid grid-cols-2 gap-3 pt-1"><div><label for="v-fecha" class="mb-1 block text-xs text-slate-600">Fecha</label><input id="v-fecha" name="fecha" type="date" value="${esc(f.fecha)}" max="${ahora().fecha}" class="w-full rounded-lg border border-slate-300 px-2 py-2.5"></div>
@@ -164,7 +163,7 @@ export function vistaVisita({ st, ui, p }) {
 
 /** Pasa lo escrito en el formulario al formato que espera guardarVisita. */
 function datosDeForm(f) {
-  const rec = f.recorrido === 'nuevo' ? { modo: 'nuevo', hora: f.rHora, guiaId: f.rGuia } : f.recorrido && f.recorrido.startsWith('r') ? { modo: 'existente', id: Number(f.recorrido.slice(1)) } : { modo: 'ninguno' };
+  const rec = f.recorrido === 'nuevo' ? { modo: 'nuevo', hora: f.rHora, guiaIds: f.rGuias } : f.recorrido && f.recorrido.startsWith('r') ? { modo: 'existente', id: Number(f.recorrido.slice(1)) } : { modo: 'ninguno' };
   return { id: f.id || undefined, fecha: f.fecha, hora: f.hora, tipoId: f.tipoId, nombre: f.nombre, personas: f.personas, edades: f.edades, sexos: f.sexos, extras: f.extras, recorrido: rec };
 }
 
@@ -309,9 +308,11 @@ export const accionesVisitas = {
 
   'editar-recorrido': async ({ st, d }) => {
     const rec = st.visitas.recorridos.find(r => r.id === Number(d.id));
+    const lista = S.empleadosActivos(st), actuales = V.guiasDe(rec);
+    const extra = actuales.filter(id => !lista.some(e => e.id === id)).map(id => S.empleado(st, id)).filter(Boolean);   // un guía archivado que ya estaba en el recorrido se conserva
     const v = await formulario({ titulo: 'Editar recorrido', campos: [{ n: 'hora', t: 'time', l: 'Hora del recorrido', v: deMin(rec.hora) },
-      { n: 'guiaId', t: 'select', l: 'Guía', op: [['', 'Sin guía'], ...S.empleadosActivos(st).map(e => [e.id, e.nombre])], v: rec.guiaId == null ? '' : rec.guiaId, req: false }] });
-    return v ? !fallo(V.editarRecorrido(st, rec.id, v)) : false;
+      { n: 'guiaIds', t: 'checks', l: 'Guías (puedes marcar varios)', op: [...lista, ...extra].map(e => [e.id, e.nombre]), v: actuales, vacio: 'Los guías salen de la lista de personas (Más → Personas).' }] });
+    return v ? !fallo(V.editarRecorrido(st, rec.id, { hora: v.hora, guiaIds: [].concat(v.guiaIds || []) })) : false;
   },
   'quitar-recorrido': async ({ st, d }) => {
     const ok = await confirmar({ titulo: '¿Quitar este recorrido?', mensaje: 'Los grupos siguen registrados, pero ya no cuentan como parte de un recorrido.', boton: 'Sí, quitar', peligro: true });
