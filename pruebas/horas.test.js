@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularDia, redondear, hhmm } from '../docs/js/horas.js';
+import { calcularDia, redondear, hhmm, salidaMin, deMin, deMinSalida } from '../docs/js/horas.js';
 
 const m = (h, mi = 0) => h * 60 + mi;
 const GENERAL = [{ inicio: m(9), fin: m(16) }];
@@ -41,3 +41,28 @@ test('con dos turnos cada tramo se mide contra su turno', () => {
   assert.equal(r.normales, m(5)); assert.equal(r.extraTurno, 0);
 });
 test('formato de horas', () => { assert.equal(hhmm(458), '7:38'); assert.equal(hhmm(0), '0:00'); });
+
+// ---- turno de 9 a.m. a 5 p.m.: extra de 5 p.m. a 12 a.m.; "extra extra" después de las 12 a.m. ----
+const DE_9_A_17 = [{ inicio: m(9), fin: m(17) }];
+test('de 9:00 a 17:00 todo es normal; hasta las 24:00 es extra; después de las 12 a.m. es extra extra', () => {
+  let r = calcularDia([[m(9), m(17)]], DE_9_A_17);
+  assert.deepEqual([r.normales, r.extraTurno, r.extraExtra, r.total], [m(8), 0, 0, m(8)]);
+  r = calcularDia([[m(9), m(22)]], DE_9_A_17);
+  assert.deepEqual([r.normales, r.extraTurno, r.extraExtra, r.total], [m(8), m(5), 0, m(13)]);
+  r = calcularDia([[m(9), m(24) + 60]], DE_9_A_17);                     // salió a la 1:00 a.m. del día siguiente
+  assert.deepEqual([r.normales, r.extraTurno, r.extraExtra, r.total], [m(8), m(7), m(1), m(16)]);
+  r = calcularDia([[m(21), m(24) + 90]], DE_9_A_17);                    // entró tarde y salió a la 1:30 a.m.
+  assert.deepEqual([r.normales, r.extraTurno, r.extraExtra, r.total], [0, m(3), m(1, 30), m(4, 30)]);
+  assert.equal(r.porRevisar, true);                                       // 4 h 30 min: entre 16 y 44, queda exacto
+});
+test('un día sin turno con trabajo de madrugada: todo es extra de día sin turno', () => {
+  const r = calcularDia([[m(22), m(24) + 60]], []);
+  assert.deepEqual([r.extraSinTurno, r.extraExtra, r.totalReal], [m(3), 0, m(3)]);
+});
+test('salida escrita como hora del reloj: de madrugada es del día siguiente; otra hora anterior es un error', () => {
+  assert.equal(salidaMin(m(21), '01:00'), m(25));
+  assert.equal(salidaMin(m(9), '01:00'), m(25));                          // 9:00 a 1:00 a.m.: 16 horas
+  assert.equal(salidaMin(m(9), '17:00'), m(17));                          // lo normal no cambia
+  assert.equal(salidaMin(m(16), '09:00'), m(9));                          // 16:00 a 09:00 no es de madrugada: se deja para avisar el error
+  assert.equal(deMin(m(25)), '01:00'); assert.equal(deMinSalida(m(25)), '01:00 (día siguiente)'); assert.equal(deMinSalida(m(17)), '17:00');
+});

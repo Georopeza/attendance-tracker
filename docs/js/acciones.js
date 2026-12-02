@@ -1,10 +1,10 @@
 // Operaciones que cambian los datos. Cada una devuelve { error } si no se pudo, o { ok: true, ... }.
 // Quien llama guarda el estado (store.guardar) cuando hay ok.
-import { aMin } from './horas.js';
+import { aMin, salidaMin, MAX_TRAMO } from './horas.js';
 import { ahora, diaSemana, lunesDe, sumarDias, zonaValida } from './fechas.js';
 import { nuevoId, conPorDefecto } from './store.js';
 import {
-  empleadosActivos, tramosDelDia, horarioDelDia, franjasVigentes, filasParaCierre, ultimoCierre, cierresDe,
+  empleadosActivos, tramosDelDia, jornadaViva, horarioDelDia, franjasVigentes, filasParaCierre, ultimoCierre, cierresDe,
 } from './servicios.js';
 
 const err = error => ({ error });
@@ -17,7 +17,7 @@ export function validarTramos(lista) {
   for (const t of orden) {
     if (t.entrada < 0 || t.entrada >= 1440) return 'La hora de entrada no es válida.';
     if (t.salida != null && t.salida <= t.entrada) return 'La salida no puede ser anterior a la entrada.';
-    if (t.salida != null && t.salida > 1439) return 'Un tramo no puede cruzar la medianoche.';
+    if (t.salida != null && t.salida - t.entrada > MAX_TRAMO) return 'Un tramo no puede durar más de 18 horas.';
   }
   for (let i = 1; i < orden.length; i++) {
     const prev = orden[i - 1];
@@ -34,19 +34,27 @@ export function marcar(st, empId) { return marcarEn(st, empId, ahora().min); }
  *  No acepta horas que todavía no han llegado. */
 export function marcarA(st, empId, hora) {
   if (!hora) return err('Escribe la hora.');
-  const min = aMin(hora);
-  if (min > ahora().min) return err('Esa hora todavía no ha llegado.');
-  return marcarEn(st, empId, min);
+  return marcarEn(st, empId, aMin(hora));
+}
+
+/** Salida a una hora del reloj, para la jornada viva. Si la jornada es la de ayer (entró y sigue dentro pasada la
+ *  medianoche), una hora menor que la entrada es de madrugada. Devuelve minutos desde la medianoche del día de la entrada. */
+function salidaViva(j, ultimo, min, a) {
+  if (j.base === 0) return min > a.min ? { error: 'Esa hora todavía no ha llegado.' } : { min };
+  const s = min >= ultimo.entrada ? min : min + j.base;
+  return s > a.min + j.base ? { error: 'Esa hora todavía no ha llegado.' } : { min: s };
 }
 
 function marcarEn(st, empId, min) {
-  const a = ahora(), tramos = tramosDelDia(st, empId, a.fecha), ultimo = tramos[tramos.length - 1];
+  const a = ahora(), j = jornadaViva(st, empId), tramos = tramosDelDia(st, empId, j.fecha), ultimo = tramos[tramos.length - 1];
   if (ultimo && ultimo.salida == null) {
-    const e = validarTramos(tramos.map(t => (t === ultimo ? { ...t, salida: min } : t)));
+    const s = salidaViva(j, ultimo, min, a); if (s.error) return err(s.error);
+    const e = validarTramos(tramos.map(t => (t === ultimo ? { ...t, salida: s.min } : t)));
     if (e) return err(e);
-    ultimo.salida = min;
+    ultimo.salida = s.min;
     return ok();
   }
+  if (min > a.min) return err('Esa hora todavía no ha llegado.');
   const nuevo = { id: nuevoId(st), empId, fecha: a.fecha, entrada: min, salida: null };
   const e = validarTramos([...tramos, nuevo]);
   if (e) return err(e);
@@ -60,11 +68,11 @@ export function marcarVarios(st, ids, que, hora) {
   if (!ids.length) return err('Elige al menos una persona.');
   if (!hora) return err('Escribe la hora.');
   const min = aMin(hora);
-  if (min > a.min) return err('Esa hora todavía no ha llegado.');
+  if (que === 'entrada' && min > a.min) return err('Esa hora todavía no ha llegado.');
   let hechos = 0;
   const omitidos = [];
   for (const id of ids) {
-    const emp = st.empleados.find(e => e.id === id), tramos = tramosDelDia(st, id, a.fecha), ultimo = tramos[tramos.length - 1];
+    const emp = st.empleados.find(e => e.id === id), j = jornadaViva(st, id), tramos = tramosDelDia(st, id, j.fecha), ultimo = tramos[tramos.length - 1];
     if (!emp) continue;
     if (que === 'entrada') {
       if (ultimo && ultimo.salida == null) { omitidos.push({ nombre: emp.nombre, motivo: 'ya está presente' }); continue; }
@@ -73,16 +81,17 @@ export function marcarVarios(st, ids, que, hora) {
       st.tramos.push(nuevo); hechos++;
     } else {
       if (!ultimo || ultimo.salida != null) { omitidos.push({ nombre: emp.nombre, motivo: 'no está presente' }); continue; }
-      const e = validarTramos(tramos.map(t => (t === ultimo ? { ...t, salida: min } : t)));
+      const s = salidaViva(j, ultimo, min, a); if (s.error) { omitidos.push({ nombre: emp.nombre, motivo: s.error }); continue; }
+      const e = validarTramos(tramos.map(t => (t === ultimo ? { ...t, salida: s.min } : t)));
       if (e) { omitidos.push({ nombre: emp.nombre, motivo: e }); continue; }
-      ultimo.salida = min; hechos++;
+      ultimo.salida = s.min; hechos++;
     }
   }
   return ok({ hechos, omitidos, hora });
 }
 
 export function ajustar(st, empId, sentido) {
-  const a = ahora(), tramos = tramosDelDia(st, empId, a.fecha), ultimo = tramos[tramos.length - 1];
+  const a = ahora(), j = jornadaViva(st, empId), tramos = tramosDelDia(st, empId, j.fecha), ultimo = tramos[tramos.length - 1];
   if (!ultimo) return ok();
   const paso = sentido === 'mas' ? 15 : -15, copia = { ...ultimo };
   if (ultimo.salida != null) copia.salida += paso; else copia.entrada += paso;
@@ -94,13 +103,18 @@ export function ajustar(st, empId, sentido) {
 
 /** Cambia la hora exacta de la última marca de hoy (la salida si ya salió; si no, la entrada). */
 export function cambiarUltimaMarca(st, empId, hora) {
-  const a = ahora(), tramos = tramosDelDia(st, empId, a.fecha), ultimo = tramos[tramos.length - 1];
+  const a = ahora(), j = jornadaViva(st, empId), tramos = tramosDelDia(st, empId, j.fecha), ultimo = tramos[tramos.length - 1];
   if (!ultimo) return err('No hay marcas hoy.');
   if (!hora) return err('Escribe la hora.');
   const min = aMin(hora);
-  if (min > a.min) return err('Esa hora todavía no ha llegado.');
   const copia = { ...ultimo };
-  if (ultimo.salida != null) copia.salida = min; else copia.entrada = min;
+  if (ultimo.salida != null) {                       // ya salió (siempre hoy: una jornada de ayer solo sigue viva si no ha salido)
+    if (min > a.min) return err('Esa hora todavía no ha llegado.');
+    copia.salida = min;
+  } else {
+    if (!j.base && min > a.min) return err('Esa hora todavía no ha llegado.');
+    copia.entrada = min;
+  }
   const e = validarTramos(tramos.map(t => (t === ultimo ? copia : t)));
   if (e) return err(e);
   Object.assign(ultimo, copia);
@@ -108,7 +122,7 @@ export function cambiarUltimaMarca(st, empId, hora) {
 }
 
 export function deshacer(st, empId) {
-  const a = ahora(), tramos = tramosDelDia(st, empId, a.fecha), ultimo = tramos[tramos.length - 1];
+  const j = jornadaViva(st, empId), tramos = tramosDelDia(st, empId, j.fecha), ultimo = tramos[tramos.length - 1];
   if (!ultimo) return ok();
   if (ultimo.salida != null) ultimo.salida = null;
   else st.tramos = st.tramos.filter(t => t !== ultimo);
@@ -153,7 +167,7 @@ function planificar(st, items) {
     if (!it.vino) { if (tramos.length) plan.push({ tipo: 'borrar', empId: it.empId, fecha: it.fecha, t: tramos[0] }); continue; }
     if (!it.entrada) { errores[key] = 'Falta la hora de entrada.'; continue; }
     if (!it.salida && !esHoy) { errores[key] = 'Falta la hora de salida.'; continue; }
-    const entrada = aMin(it.entrada), salida = it.salida ? aMin(it.salida) : null;
+    const entrada = aMin(it.entrada), salida = it.salida ? salidaMin(entrada, it.salida) : null;
     const e = validarTramos([{ entrada, salida }]);
     if (e) { errores[key] = e; continue; }
     if (esHoy && (entrada > a.min || (salida != null && salida > a.min))) { errores[key] = 'Esa hora todavía no ha llegado.'; continue; }

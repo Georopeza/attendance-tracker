@@ -1,5 +1,5 @@
 // Pantallas. Cada vista recibe { st, ui, p } y devuelve HTML. `acciones` y `formularios` atienden los toques y envíos.
-import { hTxt, difTxt, aMin, deMin } from './horas.js';
+import { hTxt, difTxt, aMin, deMin, deMinSalida, salidaMin } from './horas.js';
 import { ahora, zonaActiva, fijarZona, DIAS, DIAS_LARGOS, diaSemana, lunesDe, sumarDias, fechaCorta, fechaCompleta, fechaLarga, rangoSemana, primerDiaMes, sumarMeses, nombreMes, rangoCorto } from './fechas.js';
 import * as S from './servicios.js';
 import * as A from './acciones.js';
@@ -19,8 +19,8 @@ import { excelHorasSemana, excelHorasMes } from './excel.js';
 function vistaSeleccion(st, ui, activos) {
   const a = ahora(), sel = ui.seleccion, hora = ui.selHora || deMin(a.min);
   const filas = activos.map(e => {
-    const tr = S.tramosDelDia(st, e.id, a.fecha), est = S.estadoDe(tr), u = tr[tr.length - 1];
-    const txt = est === 'presente' ? `Presente desde ${deMin(u.entrada)}` : est === 'se_fue' ? `Se fue a las ${deMin(u.salida)}` : 'Sin llegar';
+    const tr = S.tramosDelDia(st, e.id, S.jornadaViva(st, e.id).fecha), est = S.estadoDe(tr), u = tr[tr.length - 1];
+    const txt = est === 'presente' ? `Presente desde ${deMin(u.entrada)}` : est === 'se_fue' ? `Se fue a las ${deMinSalida(u.salida)}` : 'Sin llegar';
     return `<label class="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border border-slate-300 bg-white px-3 py-2 has-[:checked]:border-blue-700 has-[:checked]:bg-blue-50">
       <input type="checkbox" data-a="sel-toggle" data-id="${e.id}" ${sel.has(e.id) ? 'checked' : ''} class="h-6 w-6 flex-none accent-blue-700"><span class="min-w-0 flex-1"><b class="block truncate">${esc(e.nombre)}</b><span class="block text-xs text-slate-500">${txt}</span></span></label>`;
   }).join('');
@@ -35,10 +35,12 @@ function vistaSeleccion(st, ui, activos) {
 }
 
 // ================= HOY =================
-function tarjetaEmpleado(st, ui, emp, fecha, esHoy) {
+function tarjetaEmpleado(st, ui, emp, fechaDia, esHoy) {
+  // Hoy: si entró ayer y sigue dentro pasada la medianoche, su jornada sigue siendo la de ayer.
+  const fecha = esHoy ? S.jornadaViva(st, emp.id).fecha : fechaDia;
   const tramos = S.tramosDelDia(st, emp.id, fecha), estado = S.estadoDe(tramos), r = S.resumenDia(st, emp.id, fecha, tramos);
   const ult = tramos[tramos.length - 1];
-  const texto = estado === 'presente' ? `Presente desde ${deMin(ult.entrada)}` : estado === 'se_fue' ? `Se fue a las ${deMin(ult.salida)}` : 'Sin llegar';
+  const texto = estado === 'presente' ? `Presente desde ${deMin(ult.entrada)}` : estado === 'se_fue' ? `Se fue a las ${deMinSalida(ult.salida)}` : 'Sin llegar';
   const colorTxt = estado === 'presente' ? 'text-teal-700' : estado === 'se_fue' ? 'text-blue-700' : 'text-slate-500';
   const borde = estado === 'presente' ? 'border-l-teal-600' : estado === 'se_fue' ? 'border-l-blue-600' : 'border-l-slate-300';
   const err = ui.errores[emp.id];
@@ -47,7 +49,7 @@ function tarjetaEmpleado(st, ui, emp, fecha, esHoy) {
     : `<button data-a="marcar" data-id="${emp.id}" class="min-h-[56px] w-full rounded-xl bg-blue-700 text-lg font-semibold text-white md:min-h-[48px] md:text-base">${estado === 'se_fue' ? 'Volvió' : 'Entró'}</button>`;
   // Para cuando se olvidó marcar en el momento: se escribe la hora real.
   const otraHora = !esHoy ? '' : `<button data-a="marcar-hora" data-id="${emp.id}" class="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-700 md:min-h-[40px]">${estado === 'presente' ? 'Marcar hora de salida' : estado === 'se_fue' ? 'Marcar hora de regreso' : 'Marcar hora de entrada'}</button>`;
-  const tr = tramos.map(t => `<span class="rounded bg-slate-100 px-2 py-0.5">${deMin(t.entrada)} – ${t.salida != null ? deMin(t.salida) : 'en curso'}</span>`).join('') || '<span class="text-slate-500">Sin marcas</span>';
+  const tr = tramos.map(t => `<span class="rounded bg-slate-100 px-2 py-0.5">${deMin(t.entrada)} – ${t.salida != null ? deMinSalida(t.salida) : 'en curso'}</span>`).join('') || '<span class="text-slate-500">Sin marcas</span>';
   return `<article class="space-y-3 rounded-2xl border border-l-4 border-slate-200 ${borde} bg-white p-4">
     <div class="flex items-baseline justify-between gap-2"><strong class="text-lg">${esc(emp.nombre)}</strong><span class="text-sm ${colorTxt}">${texto}</span></div>
     ${err ? `<p class="text-sm text-red-700">${esc(err)}</p>` : ''}${btn}${otraHora}
@@ -60,6 +62,7 @@ function tarjetaEmpleado(st, ui, emp, fecha, esHoy) {
           <div><span class="text-slate-500">Normales</span><b class="block text-sm text-teal-700">${hTxt(r.normales)}</b></div>
           <div><span class="text-slate-500">Extra</span><b class="block text-sm text-blue-700">${hTxt(r.extraTurno)}${r.extraSinTurno ? `<span class="text-violet-700"> +${hTxt(r.extraSinTurno)}</span>` : ''}</b></div>
           <div><span class="text-slate-500">Total</span><b class="block text-sm">${hTxt(r.total)}</b></div></div>
+        ${r.extraExtra ? `<p class="text-xs font-medium text-rose-700">Extra extra (después de las 12 a.m.): ${hTxt(r.extraExtra)}</p>` : ''}
         ${r.antesTurno ? `<p class="text-xs text-slate-500">${hTxt(r.antesTurno)} antes del turno: no cuenta.</p>` : ''}
         ${r.porRevisar ? `<p class="rounded bg-amber-100 px-2 py-1 text-xs text-amber-800">Por revisar: ${hTxt(r.totalReal)} queda exacto</p>`
           : r.total !== r.totalReal ? `<p class="text-xs text-slate-500">Real ${hTxt(r.totalReal)}, redondeado a ${hTxt(r.total)}</p>` : ''}
@@ -180,8 +183,9 @@ function vistaSemana({ st, ui }) {
     <div class="flex items-start justify-between gap-3"><div class="min-w-0"><strong class="text-lg">${esc(f.emp.nombre)}</strong>
       <p class="text-sm text-slate-500">${f.dias} ${f.dias === 1 ? 'día' : 'días'} · ${difTxt(f.vs)}</p></div>
       <div class="flex-none text-right"><div class="whitespace-nowrap text-xl font-bold tabular-nums">${hTxt(f.total)}</div>${f.porRevisar ? pildora(`${f.porRevisar} por revisar`, 'bg-amber-100 text-amber-800') : ''}</div></div>
-    <div class="mt-3 grid grid-cols-3 gap-2 text-center text-xs"><div class="rounded-lg bg-teal-50 py-2 text-teal-800"><b class="block text-sm">${hTxt(f.normales)}</b>normales</div>
+    <div class="mt-3 grid ${f.extraExtra ? 'grid-cols-2' : 'grid-cols-3'} gap-2 text-center text-xs"><div class="rounded-lg bg-teal-50 py-2 text-teal-800"><b class="block text-sm">${hTxt(f.normales)}</b>normales</div>
       <div class="rounded-lg bg-blue-50 py-2 text-blue-800"><b class="block text-sm">${hTxt(f.extraTurno)}</b>extra</div>
+      ${f.extraExtra ? `<div class="rounded-lg bg-rose-50 py-2 text-rose-800"><b class="block text-sm">${hTxt(f.extraExtra)}</b>extra extra</div>` : ''}
       <div class="rounded-lg bg-violet-50 py-2 text-violet-800"><b class="block text-sm">${hTxt(f.extraSinTurno)}</b>sin turno</div></div>
     <a href="#/semana/${f.emp.id}" class="mt-3 flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 text-sm font-medium">Ver semana día por día</a></article>`).join('');
   return cabeza + banner + `<div class="mb-4 flex items-center justify-between rounded-2xl bg-slate-900 p-4 text-white"><span>Total del equipo</span><b class="text-2xl tabular-nums">${hTxt(total)}</b></div>
@@ -192,20 +196,20 @@ function vistaDesglose({ st, ui, p }) {
   const empId = Number(p[1]), emp = S.empleado(st, empId), lunes = ui.semana || lunesDe(ahora().fecha);
   if (!emp) return vacio('No se encontró a la persona.');
   const dias = S.desgloseSemana(st, empId, lunes), suma = dias.reduce((s, d) => s + d.resumen.total, 0);
-  const sn = dias.reduce((s, d) => s + d.resumen.normales, 0), sx = dias.reduce((s, d) => s + d.resumen.extraTurno, 0), sf = dias.reduce((s, d) => s + d.resumen.extraSinTurno, 0);
+  const sn = dias.reduce((s, d) => s + d.resumen.normales, 0), sx = dias.reduce((s, d) => s + d.resumen.extraTurno, 0), sf = dias.reduce((s, d) => s + d.resumen.extraSinTurno, 0), sxx = dias.reduce((s, d) => s + d.resumen.extraExtra, 0);
   const filas = dias.map(d => {
     const r = d.resumen, hubo = d.tramos.length > 0;
     return `<div class="rounded-2xl border border-slate-200 ${hubo ? 'bg-white' : 'bg-slate-50 text-slate-400'} p-4 ${d.sinTurno && hubo ? '!bg-violet-50' : ''}">
       <div class="flex items-center justify-between"><div><b>${DIAS_LARGOS[diaSemana(d.fecha)]}</b> <span class="text-sm text-slate-500">${fechaCorta(d.fecha)}</span> ${d.sinTurno ? pildora('sin turno', 'bg-violet-100 text-violet-800') : ''}</div>
         ${hubo ? `<b class="text-xl tabular-nums">${hTxt(r.total)}</b>` : '<span class="text-sm">No asistió</span>'}</div>
-      ${hubo ? `<p class="mt-1 text-sm text-slate-600">${d.tramos.map(t => `${deMin(t.entrada)} a ${t.salida != null ? deMin(t.salida) : 'sin salida'}`).join(' · ')}</p>
-        <p class="mt-1 text-sm">${d.sinTurno ? `<span class="text-violet-700">Extra sin turno ${hTxt(r.extraSinTurno)}</span>` : `<span class="text-teal-700">Normales ${hTxt(r.normales)}</span>${r.extraTurno ? ` · <span class="text-blue-700">Extra ${hTxt(r.extraTurno)}</span>` : ''}`}
+      ${hubo ? `<p class="mt-1 text-sm text-slate-600">${d.tramos.map(t => `${deMin(t.entrada)} a ${t.salida != null ? deMinSalida(t.salida) : 'sin salida'}`).join(' · ')}</p>
+        <p class="mt-1 text-sm">${d.sinTurno ? `<span class="text-violet-700">Extra sin turno ${hTxt(r.extraSinTurno)}</span>` : `<span class="text-teal-700">Normales ${hTxt(r.normales)}</span>${r.extraTurno ? ` · <span class="text-blue-700">Extra ${hTxt(r.extraTurno)}</span>` : ''}${r.extraExtra ? ` · <span class="text-rose-700">Extra extra ${hTxt(r.extraExtra)}</span>` : ''}`}
           ${r.porRevisar ? pildora('por revisar', 'bg-amber-100 text-amber-800') : ''}</p>` : ''}
       <a href="#/dia/${empId}/${d.fecha}" class="mt-2 inline-flex min-h-[44px] items-center text-sm font-medium text-blue-700 underline">${hubo ? 'Corregir' : 'Agregar horas'}</a></div>`;
   }).join('');
   return `${volver('#/semana', 'Resumen semanal')}${titulo(esc(emp.nombre), `Semana ${rangoSemana(lunes)}`)}<div class="grid items-start gap-3 md:grid-cols-2">${filas}</div>
     <div class="mt-4 rounded-2xl bg-slate-900 p-4 text-white"><div class="flex justify-between text-lg"><span>Suma de los días</span><b class="tabular-nums">${hTxt(suma)}</b></div>
-      <p class="mt-1 text-sm text-slate-300">Normales ${hTxt(sn)} · Extra ${hTxt(sx)} · Sin turno ${hTxt(sf)}</p></div>`;
+      <p class="mt-1 text-sm text-slate-300">Normales ${hTxt(sn)} · Extra ${hTxt(sx)}${sxx ? ` · Extra extra ${hTxt(sxx)}` : ''} · Sin turno ${hTxt(sf)}</p></div>`;
 }
 
 // ================= MES =================
@@ -221,8 +225,9 @@ function vistaMes({ st, ui }) {
     <div class="flex items-start justify-between gap-3"><div class="min-w-0"><strong class="text-lg">${esc(f.emp.nombre)}</strong>
       <p class="text-sm text-slate-500">${f.dias} ${f.dias === 1 ? 'día' : 'días'} · ${difTxt(f.vs)}</p></div>
       <div class="flex-none text-right"><div class="whitespace-nowrap text-xl font-bold tabular-nums">${hTxt(f.total)}</div>${f.porRevisar ? pildora(`${f.porRevisar} por revisar`, 'bg-amber-100 text-amber-800') : ''}</div></div>
-    <div class="mt-3 grid grid-cols-3 gap-2 text-center text-xs"><div class="rounded-lg bg-teal-50 py-2 text-teal-800"><b class="block text-sm">${hTxt(f.normales)}</b>normales</div>
+    <div class="mt-3 grid ${f.extraExtra ? 'grid-cols-2' : 'grid-cols-3'} gap-2 text-center text-xs"><div class="rounded-lg bg-teal-50 py-2 text-teal-800"><b class="block text-sm">${hTxt(f.normales)}</b>normales</div>
       <div class="rounded-lg bg-blue-50 py-2 text-blue-800"><b class="block text-sm">${hTxt(f.extraTurno)}</b>extra</div>
+      ${f.extraExtra ? `<div class="rounded-lg bg-rose-50 py-2 text-rose-800"><b class="block text-sm">${hTxt(f.extraExtra)}</b>extra extra</div>` : ''}
       <div class="rounded-lg bg-violet-50 py-2 text-violet-800"><b class="block text-sm">${hTxt(f.extraSinTurno)}</b>sin turno</div></div>
     <a href="#/mes/${f.emp.id}" class="mt-3 flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 text-sm font-medium">Ver el mes semana por semana</a></article>`).join('');
   return cabeza + nota + `<div class="mb-4 flex items-center justify-between rounded-2xl bg-slate-900 p-4 text-white"><span>Total del equipo</span><b class="whitespace-nowrap text-2xl tabular-nums">${hTxt(total)}</b></div>
@@ -232,15 +237,15 @@ function vistaMes({ st, ui }) {
 function vistaMesPersona({ st, ui, p }) {
   const empId = Number(p[1]), emp = S.empleado(st, empId), mes = ui.mes || primerDiaMes(ahora().fecha);
   if (!emp) return vacio('No se encontró a la persona.');
-  const todas = S.semanasDelMes(st, empId, mes), semanas = todas.filter(w => w.dias > 0), t = todas.reduce((x, w) => ({ dias: x.dias + w.dias, normales: x.normales + w.normales, extraTurno: x.extraTurno + w.extraTurno, extraSinTurno: x.extraSinTurno + w.extraSinTurno, total: x.total + w.total }), { dias: 0, normales: 0, extraTurno: 0, extraSinTurno: 0, total: 0 });
+  const todas = S.semanasDelMes(st, empId, mes), semanas = todas.filter(w => w.dias > 0), t = todas.reduce((x, w) => ({ dias: x.dias + w.dias, normales: x.normales + w.normales, extraTurno: x.extraTurno + w.extraTurno, extraExtra: x.extraExtra + w.extraExtra, extraSinTurno: x.extraSinTurno + w.extraSinTurno, total: x.total + w.total }), { dias: 0, normales: 0, extraTurno: 0, extraExtra: 0, extraSinTurno: 0, total: 0 });
   const filas = semanas.map(w => `<div class="rounded-2xl border border-slate-200 bg-white p-4">
     <div class="flex items-center justify-between gap-2"><div><b>Semana ${rangoCorto(w.desde, w.hasta)}</b> ${w.completa ? '' : pildora('parcial: solo días del mes', 'bg-slate-100 text-slate-600')}</div><b class="whitespace-nowrap text-xl tabular-nums">${hTxt(w.total)}</b></div>
-    <p class="mt-1 text-sm text-slate-600">${w.dias} ${w.dias === 1 ? 'día' : 'días'} · <span class="text-teal-700">normales ${hTxt(w.normales)}</span> · <span class="text-blue-700">extra ${hTxt(w.extraTurno)}</span>${w.extraSinTurno ? ` · <span class="text-violet-700">sin turno ${hTxt(w.extraSinTurno)}</span>` : ''}${w.porRevisar ? ' ' + pildora('por revisar', 'bg-amber-100 text-amber-800') : ''}</p>
+    <p class="mt-1 text-sm text-slate-600">${w.dias} ${w.dias === 1 ? 'día' : 'días'} · <span class="text-teal-700">normales ${hTxt(w.normales)}</span> · <span class="text-blue-700">extra ${hTxt(w.extraTurno)}</span>${w.extraExtra ? ` · <span class="text-rose-700">extra extra ${hTxt(w.extraExtra)}</span>` : ''}${w.extraSinTurno ? ` · <span class="text-violet-700">sin turno ${hTxt(w.extraSinTurno)}</span>` : ''}${w.porRevisar ? ' ' + pildora('por revisar', 'bg-amber-100 text-amber-800') : ''}</p>
     <button data-a="ver-semana" data-l="${w.lunes}" data-id="${empId}" class="mt-2 min-h-[44px] text-sm font-medium text-blue-700 underline">Ver esa semana día por día</button></div>`).join('');
   return `${volver('#/mes', 'Resumen del mes')}${titulo(esc(emp.nombre), `<span class="inline-block first-letter:uppercase">${nombreMes(mes)}</span>`)}<div class="space-y-3">${filas || vacio('Sin asistencia en este mes.')}</div>
     ${filas && todas.length > semanas.length ? '<p class="mt-3 text-center text-xs text-slate-500">Las semanas sin asistencia no se muestran.</p>' : ''}
     <div class="mt-4 rounded-2xl bg-slate-900 p-4 text-white"><div class="flex justify-between text-lg"><span>Total del mes</span><b class="whitespace-nowrap tabular-nums">${hTxt(t.total)}</b></div>
-      <p class="mt-1 text-sm text-slate-300">${t.dias} ${t.dias === 1 ? 'día' : 'días'} · normales ${hTxt(t.normales)} · extra ${hTxt(t.extraTurno)} · sin turno ${hTxt(t.extraSinTurno)}</p></div>`;
+      <p class="mt-1 text-sm text-slate-300">${t.dias} ${t.dias === 1 ? 'día' : 'días'} · normales ${hTxt(t.normales)} · extra ${hTxt(t.extraTurno)}${t.extraExtra ? ` · extra extra ${hTxt(t.extraExtra)}` : ''} · sin turno ${hTxt(t.extraSinTurno)}</p></div>`;
 }
 
 // ================= EMPLEADOS =================
@@ -442,7 +447,7 @@ export const acciones = {
   marcar: ({ st, d, ui }) => { const r = A.marcar(st, Number(d.id)); if (r.error) { ui.errores[d.id] = r.error; } else delete ui.errores[d.id]; return true; },
   ajustar: ({ st, d, ui }) => { ui.abiertos.add(Number(d.id)); const r = A.ajustar(st, Number(d.id), d.s); if (r.error) ui.errores[d.id] = r.error; else delete ui.errores[d.id]; return true; },
   'marcar-hora': async ({ st, d, ui }) => {
-    const id = Number(d.id), emp = S.empleado(st, id), estado = S.estadoDe(S.tramosDelDia(st, id, ahora().fecha));
+    const id = Number(d.id), emp = S.empleado(st, id), estado = S.estadoDe(S.tramosDelDia(st, id, S.jornadaViva(st, id).fecha));
     const que = estado === 'presente' ? 'salida' : estado === 'se_fue' ? 'regreso' : 'entrada';
     const v = await formulario({ titulo: `Hora de ${que} de ${emp.nombre}`, mensaje: 'Escribe la hora real a la que ocurrió, si no la marcaste en el momento.',
       campos: [{ n: 'hora', t: 'time', l: `Hora de ${que}`, v: deMin(ahora().min) }], boton: 'Marcar' });
@@ -452,7 +457,7 @@ export const acciones = {
     return true;
   },
   'cambiar-ultima': async ({ st, d, ui }) => {
-    const id = Number(d.id), emp = S.empleado(st, id), tr = S.tramosDelDia(st, id, ahora().fecha), u = tr[tr.length - 1];
+    const id = Number(d.id), emp = S.empleado(st, id), tr = S.tramosDelDia(st, id, S.jornadaViva(st, id).fecha), u = tr[tr.length - 1];
     if (!u) return false;
     ui.abiertos.add(id);
     const cerrado = u.salida != null;
@@ -601,10 +606,10 @@ export const formularios = {
   'corregir-dia': ({ st, ui, form }) => {
     const empId = Number(form.dataset.emp), fecha = form.dataset.fecha, f = new FormData(form);
     const tramos = S.tramosDelDia(st, empId, fecha).map(t => ({
-      id: t.id, entrada: aMin(f.get(`entrada-${t.id}`)), salida: f.get(`salida-${t.id}`) ? aMin(f.get(`salida-${t.id}`)) : null, quitar: f.get(`quitar-${t.id}`) === 'on',
+      id: t.id, entrada: aMin(f.get(`entrada-${t.id}`)), salida: f.get(`salida-${t.id}`) ? salidaMin(aMin(f.get(`entrada-${t.id}`)), f.get(`salida-${t.id}`)) : null, quitar: f.get(`quitar-${t.id}`) === 'on',
     }));
     const ne = f.get('entrada-nuevo'), ns = f.get('salida-nuevo');
-    const r = A.corregirDia(st, empId, fecha, { tramos, nuevo: ne ? { entrada: aMin(ne), salida: ns ? aMin(ns) : null } : null, motivo: f.get('motivo') });
+    const r = A.corregirDia(st, empId, fecha, { tramos, nuevo: ne ? { entrada: aMin(ne), salida: ns ? salidaMin(aMin(ne), ns) : null } : null, motivo: f.get('motivo') });
     if (r.error) { ui.errorDia = r.error; toast(r.error, 'error'); return false; }
     ui.errorDia = ''; toast('Día corregido.'); if (history.length > 1) history.back(); else location.hash = '#/hoy'; return true;
   },

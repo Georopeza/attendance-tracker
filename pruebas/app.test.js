@@ -340,3 +340,48 @@ test('hoy: no se aceptan horas que todavía no han llegado al guardar el día', 
   assert.match(r.errores[ana], /todavía no ha llegado/);
   assert.ok(A.guardarDia(st, HOY, { [ana]: { vino: true, entrada: '09:00', salida: '' } }).ok);   // sigue presente
 });
+
+// ---- trabajar pasada la medianoche ----
+test('marcar de madrugada: quien entró anoche y sigue dentro cierra su salida del día de la entrada', () => {
+  const st = nuevo('Ana'), ana = id(st, 'Ana'), AYER = '2026-11-25';
+  reloj(20 * 60, AYER); assert.ok(A.marcar(st, ana).ok);                       // entra a las 20:00
+  reloj(30, HOY);                                                              // 00:30 del día siguiente
+  assert.deepEqual(S.jornadaViva(st, ana), { fecha: AYER, base: 1440 });
+  assert.equal(S.estadoDe(S.tramosDelDia(st, ana, S.jornadaViva(st, ana).fecha)), 'presente');
+  assert.equal(S.resumenDia(st, ana, AYER).extraExtra, 30);                    // ya cuenta lo que lleva de madrugada
+  assert.ok(A.marcar(st, ana).ok);                                             // "Salió" a las 00:30
+  assert.equal(st.tramos[0].salida, 1470); assert.equal(S.tramosDelDia(st, ana, HOY).length, 0);
+  const r = S.resumenDia(st, ana, AYER);
+  assert.deepEqual([r.extraTurno, r.extraExtra], [4 * 60, 30]);            // entró a las 20:00: 4 h hasta las 24:00 son extra y 30 min de madrugada son extra extra
+});
+test('marcar a una hora anterior de madrugada; una salida de madrugada que todavía no llega se rechaza', () => {
+  const st = nuevo('Ana', 'Luis'), [ana, luis] = ['Ana', 'Luis'].map(n => id(st, n)), AYER = '2026-11-25';
+  reloj(22 * 60, AYER); A.marcar(st, ana); A.marcar(st, luis);
+  reloj(60, HOY);                                                              // 01:00
+  assert.match(A.marcarA(st, ana, '02:00').error, /todavía no ha llegado/);
+  assert.ok(A.marcarA(st, ana, '00:20').ok); assert.equal(st.tramos.find(t => t.empId === ana).salida, 1460);
+  const r = A.marcarVarios(st, [luis], 'salida', '23:30');                     // antes de medianoche: es la salida de ayer
+  assert.equal(r.hechos, 1); assert.equal(st.tramos.find(t => t.empId === luis).salida, 23 * 60 + 30);
+});
+test('quien se olvidó de marcar la salida no sigue "presente" al día siguiente después de 18 horas', () => {
+  const st = nuevo('Ana'), ana = id(st, 'Ana'), AYER = '2026-11-25';
+  reloj(9 * 60, AYER); A.marcar(st, ana);
+  reloj(10 * 60, HOY);                                                         // pasaron 25 horas
+  assert.deepEqual(S.jornadaViva(st, ana), { fecha: HOY, base: 0 });
+  assert.equal(S.resumenDia(st, ana, AYER).totalReal, 0);                      // y lo abierto no suma
+});
+test('guardar un día con salida de madrugada (21:00 a 01:00) y un error de tecleo (16:00 a 09:00)', () => {
+  const st = nuevo('Ana'), ana = id(st, 'Ana'); reloj(10 * 60);
+  const r = A.guardarSemana(st, [{ empId: ana, fecha: '2026-11-17', vino: true, entrada: '21:00', salida: '01:00' }]);
+  assert.ok(r.ok); assert.equal(S.tramosDelDia(st, ana, '2026-11-17')[0].salida, 1500);
+  assert.equal(S.resumenDia(st, ana, '2026-11-17').extraExtra, 60);
+  const mal = A.guardarSemana(st, [{ empId: ana, fecha: '2026-11-18', vino: true, entrada: '16:00', salida: '09:00' }]);
+  assert.match(mal.errores[`${ana}|2026-11-18`], /anterior a la entrada/);
+  assert.match(A.corregirDia(st, ana, '2026-11-17', { tramos: [{ id: S.tramosDelDia(st, ana, '2026-11-17')[0].id, salida: 1260 + 19 * 60 }] }).error, /18 horas/);
+});
+test('el resumen semanal y el cierre incluyen la extra extra', () => {
+  const st = nuevo('Ana'), ana = id(st, 'Ana'); reloj(10 * 60);
+  st.tramos.push({ id: 900, empId: ana, fecha: '2026-11-17', entrada: 9 * 60, salida: 25 * 60 });
+  const f = S.resumenSemana(st, '2026-11-16').filas[0];
+  assert.equal(f.extraExtra, 60); assert.equal(S.filasParaCierre(st, '2026-11-16')[0].extraExtra, 60);
+});

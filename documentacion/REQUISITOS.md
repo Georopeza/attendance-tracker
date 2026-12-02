@@ -47,7 +47,16 @@ Si algo cambia, se actualiza aquí primero.
   ("de 7 h extra, 5 h fueron en sábado").
 - **Redondeo sobre el total del día**: fracción de 0–15 min baja a la hora, 45–59 sube, 16–44 queda
   **exacto y marcado "por revisar"** para que la coordinación decida (ajuste manual con motivo en bitácora).
-- Resumen semanal por persona: horas normales, extra tras turno, extra de día sin turno, total y días asistidos.
+- Resumen semanal por persona: horas normales, extra tras turno, extra extra, extra de día sin turno, total y días asistidos.
+- **Extra y "extra extra" (decisión del responsable):** el turno de referencia es de 9:00 a.m. a 5:00 p.m., de lunes a domingo
+  (se configura en Más → Turnos; no es el valor de fábrica). Lo trabajado **después del fin del turno y hasta las 12 a.m.**
+  es **extra**; lo trabajado **después de las 12 a.m.** es **extra extra**. Es solo información de horas: **la app no
+  maneja pagos ni montos**. Una salida de madrugada se guarda como minutos desde la medianoche del día de la entrada
+  (1:00 a.m. = 1500) y cuenta para el día en que se entró. Al escribir una salida menor que la entrada y hasta las 6:00 a.m.
+  (21:00 a 01:00) se entiende del día siguiente; otra hora anterior (16:00 a 09:00) sigue siendo error. Un tramo no puede durar
+  más de 18 horas. En Hoy, quien entró ayer y sigue dentro pasada la medianoche (menos de 18 h) sigue "presente" y su
+  "Salió" cierra la jornada de ayer. En un día sin turno todo sigue siendo "extra de día sin turno". Redondeo, "por revisar"
+  y totales se calculan sobre el total del día, extra extra incluida.
 
 Ejemplos de referencia (turno 9:00–16:00):
 
@@ -119,7 +128,7 @@ cruza dos meses se reparte según la fecha de cada día), con total por persona,
 
 
 **Reporte semanal para entregar** (para que el ente superior gestione los pagos; el reporte solo lleva horas):
-resumen del equipo (días, normales, extra tras turno, extra de día sin turno, total) y, por empleado,
+resumen del equipo (días, normales, extra tras turno, extra extra, extra de día sin turno, total) y, por empleado,
 cada día con sus **horas de entrada y salida**, el desglose y el total de la semana. Excel con hoja
 Resumen y hoja Detalle (totales con fórmulas) y PDF con firma del coordinador.
 

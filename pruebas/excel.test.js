@@ -48,12 +48,12 @@ test('Excel de horas: resumen con totales sumables y detalle por día', async ()
   const res = wb.Sheets['Resumen'];
   const luis = Object.keys(res).filter(k => res[k].v === 'Luis Mora')[0];
   const fila = luis.slice(1);
-  assert.equal(Math.round(res['F' + fila].v * 1440), 39 * 60 + 38);       // total en horas con formato [h]:mm
-  assert.equal(res['G' + fila].v, 39.63);                                  // y en decimales
-  assert.equal(res['F' + fila].z, '[h]:mm');
+  assert.equal(Math.round(res['G' + fila].v * 1440), 39 * 60 + 38);       // total en horas con formato [h]:mm
+  assert.equal(res['H' + fila].v, 39.63);                                  // y en decimales
+  assert.equal(res['G' + fila].z, '[h]:mm');
   const total = Object.keys(res).filter(k => res[k].v === 'Total del equipo')[0].slice(1);
-  assert.match(res['F' + total].f, /^SUM\(F\d+:F\d+\)$/);                  // la fila de totales son fórmulas...
-  assert.equal(Math.round(res['F' + total].v * 1440), 153 * 60 + 38);      // ...con su valor ya calculado (153 h 38 min)
+  assert.match(res['G' + total].f, /^SUM\(G\d+:G\d+\)$/);                  // la fila de totales son fórmulas...
+  assert.equal(Math.round(res['G' + total].v * 1440), 153 * 60 + 38);      // ...con su valor ya calculado (153 h 38 min)
   const det = filas(wb, 'Detalle');
   assert.ok(det.some(f => f[0] === 'Luis Mora' && f[2] === '17/11/2026' && f[3] === '09:02' && f[4] === '16:40'));
 });

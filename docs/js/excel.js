@@ -1,6 +1,6 @@
 // Informes en Excel (se generan en el teléfono). Usa xlsx-js-style (carpeta vendor/).
 // Las horas van como números de Excel con formato [h]:mm para poder sumarlas, y también en horas decimales.
-import { deMin } from './horas.js';
+import { deMin, deMinSalida } from './horas.js';
 import { ahora, DIAS_LARGOS, diaSemana, fechaCompleta, sumarDias, ultimoDiaMes, nombreMes } from './fechas.js';
 import * as S from './servicios.js';
 
@@ -49,10 +49,10 @@ export const encabezadoHoja = (st, titulo, sub) => {
 };
 
 // ================= HORAS DEL PERSONAL =================
-const COLS_H = ['Persona', 'Días asistidos', 'Horas normales', 'Extra tras turno', 'Extra día sin turno', 'Total (h:mm)', 'Total (horas decimales)'];
+const COLS_H = ['Persona', 'Días asistidos', 'Horas normales', 'Extra tras turno', 'Extra extra (después de las 12 a.m.)', 'Extra día sin turno', 'Total (h:mm)', 'Total (horas decimales)'];
 
 function filaResumen(f, nombre) {
-  return [c(nombre), c(f.dias), horas(f.normales), horas(f.extraTurno), horas(f.extraSinTurno), horas(f.total, ESTILO.total), decimales(f.total, ESTILO.total)];
+  return [c(nombre), c(f.dias), horas(f.normales), horas(f.extraTurno), horas(f.extraExtra), horas(f.extraSinTurno), horas(f.total, ESTILO.total), decimales(f.total, ESTILO.total)];
 }
 /** Fila de totales: son fórmulas SUM, con el valor ya calculado dentro (así se ve también en visores que no calculan). */
 function filaTotales(filas, desde, hasta) {
@@ -60,8 +60,8 @@ function filaTotales(filas, desde, hasta) {
   const t = campo => filas.reduce((s, f) => s + f[campo], 0);
   const celda = (i, v, fmt) => ({ f: `SUM(${L(i)}${desde}:${L(i)}${hasta})`, v, t: 'n', s: ESTILO.total, z: fmt });
   return [c('Total del equipo', ESTILO.total), celda(1, t('dias')), celda(2, t('normales') / 1440, HORAS_FMT), celda(3, t('extraTurno') / 1440, HORAS_FMT),
-    celda(4, t('extraSinTurno') / 1440, HORAS_FMT), celda(5, t('total') / 1440, HORAS_FMT),
-    celda(6, filas.reduce((s, f) => s + Math.round(f.total / 60 * 100) / 100, 0), '0.00')];
+    celda(4, t('extraExtra') / 1440, HORAS_FMT), celda(5, t('extraSinTurno') / 1440, HORAS_FMT), celda(6, t('total') / 1440, HORAS_FMT),
+    celda(7, filas.reduce((s, f) => s + Math.round(f.total / 60 * 100) / 100, 0), '0.00')];
 }
 
 export function excelHorasSemana(st, lunes) {
@@ -71,18 +71,18 @@ export function excelHorasSemana(st, lunes) {
   const r0 = top.length + 2;
   const resumen = [...top, enc(COLS_H), ...filas.map(f => filaResumen(f, f.emp.nombre)), filaTotales(filas, r0, r0 + filas.length - 1)];
   if (filas.some(f => f.porRevisar)) resumen.push([], [c('Hay días con minutos entre 16 y 44 sin redondear (resaltados en el detalle): la coordinación decide cómo contarlos.', ESTILO.sub)]);
-  const det = [enc(['Persona', 'Día', 'Fecha', 'Entrada', 'Salida', 'Normales', 'Extra tras turno', 'Extra día sin turno', 'Total del día (h:mm)', 'Total (decimal)', 'Observación'])];
+  const det = [enc(['Persona', 'Día', 'Fecha', 'Entrada', 'Salida', 'Normales', 'Extra tras turno', 'Extra extra', 'Extra día sin turno', 'Total del día (h:mm)', 'Total (decimal)', 'Observación'])];
   for (const f of filas) for (const d of S.desgloseSemana(st, f.emp.id, lunes)) {
     const r = d.resumen, nombreDia = DIAS_LARGOS[diaSemana(d.fecha)];
-    if (!d.tramos.length) { det.push([c(f.emp.nombre, ESTILO.gris), c(nombreDia, ESTILO.gris), c(fechaCompleta(d.fecha), ESTILO.gris), c('', ESTILO.gris), c('', ESTILO.gris), c('', ESTILO.gris), c('', ESTILO.gris), c('', ESTILO.gris), c('', ESTILO.gris), c('', ESTILO.gris), c('No asistió', ESTILO.gris)]); continue; }
+    if (!d.tramos.length) { det.push([c(f.emp.nombre, ESTILO.gris), c(nombreDia, ESTILO.gris), c(fechaCompleta(d.fecha), ESTILO.gris), c('', ESTILO.gris), c('', ESTILO.gris), c('', ESTILO.gris), c('', ESTILO.gris), c('', ESTILO.gris), c('', ESTILO.gris), c('', ESTILO.gris), c('', ESTILO.gris), c('No asistió', ESTILO.gris)]); continue; }
     d.tramos.forEach((t, i) => {
       const ultimo = i === d.tramos.length - 1, obs = [d.sinTurno ? 'Sin turno' : '', r.porRevisar && ultimo ? 'Minutos sin redondear' : ''].filter(Boolean).join(' · ');
-      det.push([c(f.emp.nombre), c(nombreDia), c(fechaCompleta(d.fecha)), c(deMin(t.entrada)), c(t.salida != null ? deMin(t.salida) : 'sin salida'),
-        ultimo ? horas(r.normales) : c(''), ultimo ? horas(r.extraTurno) : c(''), ultimo ? horas(r.extraSinTurno) : c(''),
+      det.push([c(f.emp.nombre), c(nombreDia), c(fechaCompleta(d.fecha)), c(deMin(t.entrada)), c(t.salida != null ? deMinSalida(t.salida) : 'sin salida'),
+        ultimo ? horas(r.normales) : c(''), ultimo ? horas(r.extraTurno) : c(''), ultimo ? horas(r.extraExtra) : c(''), ultimo ? horas(r.extraSinTurno) : c(''),
         ultimo ? horas(r.total, r.porRevisar ? ESTILO.revisar : ESTILO.celda) : c(''), ultimo ? decimales(r.total) : c(''), c(obs)]);
     });
   }
-  const wb = libro([['Resumen', hoja(resumen, [26, 14, 16, 16, 18, 14, 18])], ['Detalle', hoja(det, [24, 12, 12, 9, 11, 11, 15, 17, 16, 14, 26], { congelar: 1, filtro: `A1:K${det.length}` })]], 'Resumen semanal de horas');
+  const wb = libro([['Resumen', hoja(resumen, [26, 14, 16, 16, 22, 18, 14, 18])], ['Detalle', hoja(det, [24, 12, 12, 9, 17, 11, 15, 13, 17, 16, 14, 26], { congelar: 1, filtro: `A1:L${det.length}` })]], 'Resumen semanal de horas');
   return { blob: wb, nombre: `horas-semana-${lunes}.xlsx` };
 }
 
@@ -92,10 +92,10 @@ export function excelHorasMes(st, mes) {
   const r0 = top.length + 2;
   const resumen = [...top, enc(COLS_H), ...filas.map(f => filaResumen(f, f.emp.nombre)), filaTotales(filas, r0, r0 + filas.length - 1), [],
     [c('Se suman los días del mes. Una semana que cruza dos meses se reparte según la fecha de cada día.', ESTILO.sub)]];
-  const sem = [enc(['Persona', 'Semana (días del mes)', 'Parcial', 'Días asistidos', 'Horas normales', 'Extra tras turno', 'Extra día sin turno', 'Total (h:mm)', 'Total (horas decimales)'])];
+  const sem = [enc(['Persona', 'Semana (días del mes)', 'Parcial', 'Días asistidos', 'Horas normales', 'Extra tras turno', 'Extra extra', 'Extra día sin turno', 'Total (h:mm)', 'Total (horas decimales)'])];
   for (const f of filas) for (const w of S.semanasDelMes(st, f.emp.id, mes).filter(x => x.dias > 0)) {
-    sem.push([c(f.emp.nombre), c(`${fechaCompleta(w.desde)} al ${fechaCompleta(w.hasta)}`), c(w.completa ? '' : 'sí'), c(w.dias), horas(w.normales), horas(w.extraTurno), horas(w.extraSinTurno), horas(w.total, ESTILO.total), decimales(w.total, ESTILO.total)]);
+    sem.push([c(f.emp.nombre), c(`${fechaCompleta(w.desde)} al ${fechaCompleta(w.hasta)}`), c(w.completa ? '' : 'sí'), c(w.dias), horas(w.normales), horas(w.extraTurno), horas(w.extraExtra), horas(w.extraSinTurno), horas(w.total, ESTILO.total), decimales(w.total, ESTILO.total)]);
   }
-  const wb = libro([['Resumen', hoja(resumen, [26, 14, 16, 16, 18, 14, 18])], ['Por semanas', hoja(sem, [24, 26, 9, 14, 16, 16, 18, 14, 18], { congelar: 1, filtro: `A1:I${sem.length}` })]], 'Resumen mensual de horas');
+  const wb = libro([['Resumen', hoja(resumen, [26, 14, 16, 16, 22, 18, 14, 18])], ['Por semanas', hoja(sem, [24, 26, 9, 14, 16, 16, 13, 18, 14, 18], { congelar: 1, filtro: `A1:J${sem.length}` })]], 'Resumen mensual de horas');
   return { blob: wb, nombre: `horas-mes-${mes.slice(0, 7)}.xlsx` };
 }

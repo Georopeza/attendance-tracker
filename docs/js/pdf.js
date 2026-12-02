@@ -1,13 +1,14 @@
 // Reporte semanal en PDF (se genera en el teléfono, sin internet). Usa jsPDF + autoTable (carpeta vendor/).
-import { hTxt, deMin } from './horas.js';
+import { hTxt, deMin, deMinSalida } from './horas.js';
 import { ahora, DIAS_LARGOS, diaSemana, fechaCompleta, fechaCorta, sumarDias, ultimoDiaMes, nombreMes, rangoCorto } from './fechas.js';
 import * as S from './servicios.js';
 
 const AZUL = [31, 58, 95], GRIS = [102, 112, 133], SUAVE = [238, 241, 246], VIOLETA_BG = [236, 226, 255], AMBAR = [253, 235, 198];
-const TEAL = [15, 118, 110], AZ = [36, 87, 214], VIOLETA = [116, 50, 224];
+const TEAL = [15, 118, 110], AZ = [36, 87, 214], VIOLETA = [116, 50, 224], ROSA = [190, 18, 60];
 
 const NOTAS = [
   'Las horas normales son las trabajadas dentro del turno. Las extra son las posteriores al fin del turno.',
+  'Las extra extra son las horas trabajadas después de las 12 a.m. (de madrugada); cuentan para el día en que se entró.',
   'Lo trabajado antes del inicio del turno no se cuenta.',
   'En los días sin turno todas las horas se cuentan como extra.',
   'El total de cada día se redondea: de 0 a 15 min se baja a la hora, de 45 a 59 min se sube. De 16 a 44 min queda exacto (marcado con *).',
@@ -31,12 +32,12 @@ export function generarPdf(st, lunes) {
   const sum = c => filas.reduce((s, f) => s + f[c], 0);
   doc.autoTable({
     startY: 32, margin: { left: M, right: M }, theme: 'grid',
-    head: [['Persona', 'Días', 'Normales', 'Extra tras turno', 'Extra día sin turno', 'Total']],
-    body: filas.map(f => [f.emp.nombre, String(f.dias), hTxt(f.normales), hTxt(f.extraTurno), hTxt(f.extraSinTurno), hTxt(f.total) + (f.porRevisar ? '*' : '')]),
-    foot: [['Total del equipo', String(sum('dias')), hTxt(sum('normales')), hTxt(sum('extraTurno')), hTxt(sum('extraSinTurno')), hTxt(sum('total'))]],
+    head: [['Persona', 'Días', 'Normales', 'Extra tras turno', 'Extra extra', 'Extra día sin turno', 'Total']],
+    body: filas.map(f => [f.emp.nombre, String(f.dias), hTxt(f.normales), hTxt(f.extraTurno), hTxt(f.extraExtra), hTxt(f.extraSinTurno), hTxt(f.total) + (f.porRevisar ? '*' : '')]),
+    foot: [['Total del equipo', String(sum('dias')), hTxt(sum('normales')), hTxt(sum('extraTurno')), hTxt(sum('extraExtra')), hTxt(sum('extraSinTurno')), hTxt(sum('total'))]],
     styles: { fontSize: 9, cellPadding: 2.2, lineColor: [201, 209, 220], lineWidth: 0.2 },
     headStyles: { fillColor: AZUL, textColor: 255, halign: 'center' }, footStyles: { fillColor: SUAVE, textColor: 0, fontStyle: 'bold' },
-    columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right', textColor: TEAL }, 3: { halign: 'right', textColor: AZ }, 4: { halign: 'right', textColor: VIOLETA }, 5: { halign: 'right', fontStyle: 'bold' } },
+    columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right', textColor: TEAL }, 3: { halign: 'right', textColor: AZ }, 4: { halign: 'right', textColor: ROSA }, 5: { halign: 'right', textColor: VIOLETA }, 6: { halign: 'right', fontStyle: 'bold' } },
     didParseCell: h => { if (h.section === 'foot' && h.column.index >= 1) h.cell.styles.halign = 'right'; },
   });
   let y = doc.lastAutoTable.finalY + 8;
@@ -54,23 +55,23 @@ export function generarPdf(st, lunes) {
     doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(...AZUL).text(f.emp.nombre, M, y + 4);
     const cuerpo = dias.map(d => {
       const r = d.resumen, hubo = d.tramos.length > 0, nombre = DIAS_LARGOS[diaSemana(d.fecha)] + (d.sinTurno ? ' (sin turno)' : '');
-      if (!hubo) return [nombre, fechaCorta(d.fecha), 'No asistió', '', '', '', ''];
-      return [nombre, fechaCorta(d.fecha), d.tramos.map(t => `${deMin(t.entrada)} a ${t.salida != null ? deMin(t.salida) : 'sin salida'}`).join('\n'),
-        hTxt(r.normales), hTxt(r.extraTurno), hTxt(r.extraSinTurno), hTxt(r.total) + (r.porRevisar ? '*' : '')];
+      if (!hubo) return [nombre, fechaCorta(d.fecha), 'No asistió', '', '', '', '', ''];
+      return [nombre, fechaCorta(d.fecha), d.tramos.map(t => `${deMin(t.entrada)} a ${t.salida != null ? deMinSalida(t.salida) : 'sin salida'}`).join('\n'),
+        hTxt(r.normales), hTxt(r.extraTurno), hTxt(r.extraExtra), hTxt(r.extraSinTurno), hTxt(r.total) + (r.porRevisar ? '*' : '')];
     });
     doc.autoTable({
-      startY: y + 7, margin: { left: M, right: M }, theme: 'grid', head: [['Día', 'Fecha', 'Entrada / Salida', 'Normales', 'Extra', 'Extra s/ turno', 'Total del día']], body: cuerpo,
-      foot: [['Total de la semana', '', `${f.dias} ${f.dias === 1 ? 'día asistido' : 'días asistidos'}`, hTxt(f.normales), hTxt(f.extraTurno), hTxt(f.extraSinTurno), hTxt(f.total)]],
+      startY: y + 7, margin: { left: M, right: M }, theme: 'grid', head: [['Día', 'Fecha', 'Entrada / Salida', 'Normales', 'Extra', 'Extra extra', 'Extra s/ turno', 'Total del día']], body: cuerpo,
+      foot: [['Total de la semana', '', `${f.dias} ${f.dias === 1 ? 'día asistido' : 'días asistidos'}`, hTxt(f.normales), hTxt(f.extraTurno), hTxt(f.extraExtra), hTxt(f.extraSinTurno), hTxt(f.total)]],
       styles: { fontSize: 8.5, cellPadding: 1.8, lineColor: [201, 209, 220], lineWidth: 0.2, valign: 'middle' },
       headStyles: { fillColor: AZUL, textColor: 255, fontSize: 8 }, footStyles: { fillColor: SUAVE, textColor: 0, fontStyle: 'bold' },
-      columnStyles: { 0: { cellWidth: 36 }, 1: { cellWidth: 13 }, 2: { cellWidth: 38 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right', fontStyle: 'bold' } },
+      columnStyles: { 0: { cellWidth: 36 }, 1: { cellWidth: 13 }, 2: { cellWidth: 38 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right', fontStyle: 'bold' } },
       didParseCell: h => {
         if (h.section === 'foot' && h.column.index >= 3) h.cell.styles.halign = 'right';
         if (h.section !== 'body') return;
         const d = dias[h.row.index];
         if (!d.tramos.length) h.cell.styles.textColor = [152, 162, 179];
         else if (d.sinTurno) h.cell.styles.fillColor = VIOLETA_BG;
-        if (d.resumen.porRevisar && h.column.index === 6) h.cell.styles.fillColor = AMBAR;
+        if (d.resumen.porRevisar && h.column.index === 7) h.cell.styles.fillColor = AMBAR;
       },
     });
     y = doc.lastAutoTable.finalY + 8;
@@ -104,12 +105,12 @@ export function generarPdfMes(st, mes) {
   const sum = c => filas.reduce((s, f) => s + f[c], 0);
   doc.autoTable({
     startY: 32, margin: { left: M, right: M }, theme: 'grid',
-    head: [['Persona', 'Días', 'Normales', 'Extra tras turno', 'Extra día sin turno', 'Total']],
-    body: filas.map(f => [f.emp.nombre, String(f.dias), hTxt(f.normales), hTxt(f.extraTurno), hTxt(f.extraSinTurno), hTxt(f.total) + (f.porRevisar ? '*' : '')]),
-    foot: [['Total del equipo', String(sum('dias')), hTxt(sum('normales')), hTxt(sum('extraTurno')), hTxt(sum('extraSinTurno')), hTxt(sum('total'))]],
+    head: [['Persona', 'Días', 'Normales', 'Extra tras turno', 'Extra extra', 'Extra día sin turno', 'Total']],
+    body: filas.map(f => [f.emp.nombre, String(f.dias), hTxt(f.normales), hTxt(f.extraTurno), hTxt(f.extraExtra), hTxt(f.extraSinTurno), hTxt(f.total) + (f.porRevisar ? '*' : '')]),
+    foot: [['Total del equipo', String(sum('dias')), hTxt(sum('normales')), hTxt(sum('extraTurno')), hTxt(sum('extraExtra')), hTxt(sum('extraSinTurno')), hTxt(sum('total'))]],
     styles: { fontSize: 9, cellPadding: 2.2, lineColor: [201, 209, 220], lineWidth: 0.2 },
     headStyles: { fillColor: AZUL, textColor: 255, halign: 'center' }, footStyles: { fillColor: SUAVE, textColor: 0, fontStyle: 'bold' },
-    columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right', textColor: TEAL }, 3: { halign: 'right', textColor: AZ }, 4: { halign: 'right', textColor: VIOLETA }, 5: { halign: 'right', fontStyle: 'bold' } },
+    columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right', textColor: TEAL }, 3: { halign: 'right', textColor: AZ }, 4: { halign: 'right', textColor: ROSA }, 5: { halign: 'right', textColor: VIOLETA }, 6: { halign: 'right', fontStyle: 'bold' } },
     didParseCell: h => { if (h.section === 'foot' && h.column.index >= 1) h.cell.styles.halign = 'right'; },
   });
   let y = doc.lastAutoTable.finalY + 8;
@@ -127,12 +128,12 @@ export function generarPdfMes(st, mes) {
     doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(...AZUL).text(f.emp.nombre, M, y + 4);
     doc.autoTable({
       startY: y + 7, margin: { left: M, right: M }, theme: 'grid',
-      head: [['Semana', 'Días', 'Normales', 'Extra tras turno', 'Extra sin turno', 'Total']],
-      body: semanas.length ? semanas.map(w => [`${rangoCorto(w.desde, w.hasta)}${w.completa ? '' : ' (parcial)'}`, String(w.dias), hTxt(w.normales), hTxt(w.extraTurno), hTxt(w.extraSinTurno), hTxt(w.total) + (w.porRevisar ? '*' : '')]) : [['Sin asistencia en el mes', '', '', '', '', '']],
-      foot: [['Total del mes', String(f.dias), hTxt(f.normales), hTxt(f.extraTurno), hTxt(f.extraSinTurno), hTxt(f.total)]],
+      head: [['Semana', 'Días', 'Normales', 'Extra tras turno', 'Extra extra', 'Extra sin turno', 'Total']],
+      body: semanas.length ? semanas.map(w => [`${rangoCorto(w.desde, w.hasta)}${w.completa ? '' : ' (parcial)'}`, String(w.dias), hTxt(w.normales), hTxt(w.extraTurno), hTxt(w.extraExtra), hTxt(w.extraSinTurno), hTxt(w.total) + (w.porRevisar ? '*' : '')]) : [['Sin asistencia en el mes', '', '', '', '', '', '']],
+      foot: [['Total del mes', String(f.dias), hTxt(f.normales), hTxt(f.extraTurno), hTxt(f.extraExtra), hTxt(f.extraSinTurno), hTxt(f.total)]],
       styles: { fontSize: 8.5, cellPadding: 1.8, lineColor: [201, 209, 220], lineWidth: 0.2 },
       headStyles: { fillColor: AZUL, textColor: 255, fontSize: 8 }, footStyles: { fillColor: SUAVE, textColor: 0, fontStyle: 'bold' },
-      columnStyles: { 0: { cellWidth: 52 }, 1: { halign: 'right', cellWidth: 12 }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right', fontStyle: 'bold' } },
+      columnStyles: { 0: { cellWidth: 52 }, 1: { halign: 'right', cellWidth: 12 }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right', fontStyle: 'bold' } },
       didParseCell: h => { if (h.section === 'foot' && h.column.index >= 1) h.cell.styles.halign = 'right'; },
     });
     y = doc.lastAutoTable.finalY + 8;

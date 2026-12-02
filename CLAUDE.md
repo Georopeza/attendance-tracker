@@ -32,11 +32,12 @@ Lee antes de tocar nada: `documentacion/REQUISITOS.md` (qué se pidió y qué es
   cambia ahí y con pruebas. Los totales del día **no se guardan**, se calculan desde los tramos.
 - Redondeo sobre el total del día: 0–15 baja, 45–59 sube, 16–44 exacto y "por revisar".
 - Antes del inicio del turno no cuenta; día sin turno = todo extra de día sin turno (otro color).
+- Después del fin del turno y hasta las 12 a.m. es **extra**; después de las 12 a.m. es **extra extra** (`extraExtra` en `horas.js`; una salida de madrugada es ≥ 1440 minutos y cuenta para el día de la entrada). Solo son horas: nunca montos ni pagos. Prueba: `pruebas/e2e-madrugada.cjs`.
 - **Archivar, no eliminar** empleados con historial. Confirmación antes de archivar/borrar.
 - No hay bitácora de cambios (se descartó). Las correcciones en semanas cerradas guardan su motivo.
 - Las duraciones se muestran en palabras (`hTxt`/`difTxt` en `horas.js`: "7 h 38 min"), nunca como `7:38`; las horas del reloj sí van como `09:02`. La app no ofrece datos de ejemplo: solo las pruebas los cargan (`docs/js/ejemplo.js`).
 - Colores de horas: normales verde azulado, extra tras turno azul, extra día sin turno violeta,
-  "por revisar" ámbar.
+  "por revisar" ámbar, extra extra (después de las 12 a.m.) rosa/rojo.
 
 ## Módulo de visitas (opcional)
 

@@ -1,5 +1,5 @@
 // Consultas sobre los datos (solo lectura). Reciben el estado `st`.
-import { calcularDia, aMin } from './horas.js';
+import { calcularDia, aMin, MIN_DIA, MAX_TRAMO } from './horas.js';
 import { ahora, diaSemana, lunesDe, sumarDias, ultimoDiaMes } from './fechas.js';
 
 export const empleadosActivos = st => st.empleados.filter(e => !e.archivado);
@@ -32,21 +32,34 @@ export function estadoDe(tramos) {
   return tramos[tramos.length - 1].salida == null ? 'presente' : 'se_fue';
 }
 
+/** A quién se le está marcando "ahora": normalmente a las marcas de hoy; pero si entró ayer y sigue dentro pasada la
+ *  medianoche (sin salida y hace menos de 18 horas), su jornada sigue siendo la de ayer. base = minutos que hay que
+ *  sumar a la hora del reloj para ponerla en el día de la entrada (0 o 1440). */
+export function jornadaViva(st, empId) {
+  const a = ahora();
+  if (!tramosDelDia(st, empId, a.fecha).length) {
+    const ayer = sumarDias(a.fecha, -1), tr = tramosDelDia(st, empId, ayer), u = tr[tr.length - 1];
+    if (u && u.salida == null && a.min + MIN_DIA - u.entrada <= MAX_TRAMO) return { fecha: ayer, base: MIN_DIA };
+  }
+  return { fecha: a.fecha, base: 0 };
+}
+
 export function resumenDia(st, empId, f, tramos = null) {
   const a = ahora();
   tramos = tramos || tramosDelDia(st, empId, f);
-  // Un tramo abierto cuenta hasta "ahora" solo si es hoy; en un día pasado no suma hasta que se cierre.
-  const pares = tramos.map(t => [t.entrada, t.salida != null ? t.salida : (f === a.fecha ? a.min : t.entrada)]);
+  // Un tramo abierto cuenta hasta "ahora" solo si es hoy (o si entró ayer y sigue dentro de madrugada); en un día pasado no suma hasta que se cierre.
+  const ayer = f === sumarDias(a.fecha, -1);
+  const pares = tramos.map(t => [t.entrada, t.salida != null ? t.salida : (f === a.fecha ? a.min : ayer && a.min + MIN_DIA - t.entrada <= MAX_TRAMO ? a.min + MIN_DIA : t.entrada)]);
   return calcularDia(pares, turnosCalculo(st, f));
 }
 
 export function resumenSemana(st, lunes) {
   const filas = empleadosActivos(st).map(emp => {
-    const fila = { emp, dias: 0, normales: 0, extraTurno: 0, extraSinTurno: 0, total: 0, porRevisar: 0 };
+    const fila = { emp, dias: 0, normales: 0, extraTurno: 0, extraExtra: 0, extraSinTurno: 0, total: 0, porRevisar: 0 };
     for (let i = 0; i < 7; i++) {
       const r = resumenDia(st, emp.id, sumarDias(lunes, i));
       if (r.totalReal) fila.dias++;
-      fila.normales += r.normales; fila.extraTurno += r.extraTurno; fila.extraSinTurno += r.extraSinTurno;
+      fila.normales += r.normales; fila.extraTurno += r.extraTurno; fila.extraExtra += r.extraExtra; fila.extraSinTurno += r.extraSinTurno;
       fila.total += r.total; fila.porRevisar += r.porRevisar ? 1 : 0;
     }
     return fila;
@@ -58,11 +71,11 @@ export function resumenSemana(st, lunes) {
 
 /** Suma los días de `desde` a `hasta` (inclusive) de una persona. */
 function sumaDias(st, empId, desde, hasta) {
-  const t = { dias: 0, normales: 0, extraTurno: 0, extraSinTurno: 0, total: 0, porRevisar: 0 };
+  const t = { dias: 0, normales: 0, extraTurno: 0, extraExtra: 0, extraSinTurno: 0, total: 0, porRevisar: 0 };
   for (let f = desde; f <= hasta; f = sumarDias(f, 1)) {
     const r = resumenDia(st, empId, f);
     if (r.totalReal) t.dias++;
-    t.normales += r.normales; t.extraTurno += r.extraTurno; t.extraSinTurno += r.extraSinTurno;
+    t.normales += r.normales; t.extraTurno += r.extraTurno; t.extraExtra += r.extraExtra; t.extraSinTurno += r.extraSinTurno;
     t.total += r.total; t.porRevisar += r.porRevisar ? 1 : 0;
   }
   return t;
@@ -128,7 +141,7 @@ export const ultimoCierre = (st, lunes) => cierresDe(st, lunes).slice(-1)[0] || 
 export function filasParaCierre(st, lunes) {
   return resumenSemana(st, lunes).filas.map(f => ({
     empId: f.emp.id, nombre: f.emp.nombre, dias: f.dias, normales: f.normales,
-    extra: f.extraTurno, sinTurno: f.extraSinTurno, total: f.total,
+    extra: f.extraTurno, extraExtra: f.extraExtra, sinTurno: f.extraSinTurno, total: f.total,
   }));
 }
 
