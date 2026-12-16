@@ -1,6 +1,6 @@
 // Pantallas del registro de visitas: día, formulario, informes (semana y mes), configuración y nombres.
 import { deMin } from './horas.js';
-import { ahora, DIAS, DIAS_LARGOS, diaSemana, lunesDe, sumarDias, fechaCorta, fechaCompleta, fechaLarga, rangoSemana, primerDiaMes, sumarMeses, nombreMes } from './fechas.js';
+import { ahora, diasDeSemana, DIAS, DIAS_LARGOS, diaSemana, lunesDe, sumarDias, fechaCorta, fechaCompleta, fechaLarga, rangoSemana, primerDiaMes, sumarMeses, nombreMes } from './fechas.js';
 import * as S from './servicios.js';
 import * as V from './visitas.js';
 import * as I from './visitas-importar.js';
@@ -203,7 +203,7 @@ export function vistaInformeVisitas({ st, ui }, modo) {
   const rg = rangoInforme(ui, modo), r = V.resumenVisitas(st, rg.desde, rg.hasta), a = ahora();
   const cab = `${conmutadorVisitas(modo)}<div class="mb-4 space-y-3">${modo === 'mes'
     ? stepper(flecha('←', 'data-a="v-mes" data-d="-1"', 'Mes anterior'), `<h1 class="text-xl font-bold first-letter:uppercase">${nombreMes(rg.mes)}</h1><p class="text-sm text-slate-500">${rg.mes === primerDiaMes(a.fecha) ? 'mes en curso' : 'del 1 al último día'}</p>`, flecha('→', 'data-a="v-mes" data-d="1"', 'Mes siguiente'))
-    : stepper(flecha('←', 'data-a="v-sem" data-d="-7"', 'Semana anterior'), `<h1 class="text-xl font-bold">Semana ${rangoSemana(rg.lunes)}</h1><p class="text-sm text-slate-500">de lunes a domingo</p>`, flecha('→', 'data-a="v-sem" data-d="7"', 'Semana siguiente'))}
+    : stepper(flecha('←', 'data-a="v-sem" data-d="-7"', 'Semana anterior'), `<h1 class="text-xl font-bold">Semana ${rangoSemana(rg.lunes)}</h1><p class="text-sm text-slate-500">de ${diasDeSemana(true)[0].toLowerCase()} a ${diasDeSemana(true)[6].toLowerCase()}</p>`, flecha('→', 'data-a="v-sem" data-d="7"', 'Semana siguiente'))}
     ${botonesExportar('visitas-' + modo)}
     ${modo === 'semana' ? '<a href="#/visitas/editar" class="flex min-h-[48px] items-center justify-center rounded-xl border border-blue-300 bg-blue-50 px-4 text-sm font-semibold text-blue-800">Registrar o corregir las visitas de esta semana</a>' : ''}</div>`;
   if (!r.visitas) return cab + vacio('No hay visitas registradas en este período.');

@@ -1,6 +1,6 @@
 // Reporte semanal en PDF (se genera en el teléfono, sin internet). Usa jsPDF + autoTable (carpeta vendor/).
 import { hTxt, deMin, deMinSalida } from './horas.js';
-import { ahora, DIAS_LARGOS, diaSemana, fechaCompleta, fechaCorta, sumarDias, ultimoDiaMes, nombreMes, rangoCorto } from './fechas.js';
+import { ahora, diasDeSemana, DIAS_LARGOS, diaSemana, fechaCompleta, fechaCorta, sumarDias, ultimoDiaMes, nombreMes, rangoCorto } from './fechas.js';
 import * as S from './servicios.js';
 
 const AZUL = [31, 58, 95], GRIS = [102, 112, 133], SUAVE = [238, 241, 246], VIOLETA_BG = [236, 226, 255], AMBAR = [253, 235, 198];
@@ -25,7 +25,7 @@ function hojaTabla(doc, st, lunes, modo) {
   if (org || desc) doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...GRIS).text([org, desc].filter(Boolean).join(' · '), M, 10);
   doc.setFont('helvetica', 'bold').setFontSize(16).setTextColor(...AZUL).text(enc ? '2. Con encuadre al turno' : '1. Horas registradas', M, 17);
   doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...GRIS).text(`Semana del ${fechaCompleta(lunes)} al ${fechaCompleta(domingo)}${turnoTxt}`, M, 22);
-  const abre = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const abre = diasDeSemana();
   const textoDia = d => {
     if (!d.hubo) return '-';
     if (!enc) return `${S.horarioTxt(d, '-')}\n${d.sinTurno ? `${hTxt(d.sinTurnoMin)} sin turno` : `${hTxt(d.dentro)} dentro${d.fuera ? `\n${hTxt(d.fuera)} fuera` : ''}`}${d.n > 1 ? `\n(${d.n} tramos)` : ''}${d.porRevisar ? ' *' : ''}`;

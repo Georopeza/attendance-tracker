@@ -42,7 +42,7 @@ export function estadoInicial() {
     correcciones: [],     // { fecha, empId, motivo, cuando }  cambios hechos en semanas ya cerradas
     ultimaCopia: null,    // fecha de la última copia de seguridad
     // organizacion y descripcion: salen en la app y el PDF. zona: '' = la del teléfono. bienvenida: ya se mostró el primer paso.
-    ajustes: { organizacion: '', descripcion: '', zona: '', bienvenida: false, encuadreAuto: true },
+    ajustes: { organizacion: '', descripcion: '', zona: '', bienvenida: false, encuadreAuto: true, inicioSemana: 0 },
     visitas: visitasPorDefecto(),
   };
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { estadoInicial } from '../docs/js/store.js';
-import { fijarReloj, fijarZona, ahora, lunesDe, sumarDias, diaSemana } from '../docs/js/fechas.js';
+import { fijarReloj, fijarZona, fijarInicioSemana, diasDeSemana, ahora, lunesDe, sumarDias, diaSemana } from '../docs/js/fechas.js';
 import * as A from '../docs/js/acciones.js';
 import * as S from '../docs/js/servicios.js';
 import { hTxt, difTxt } from '../docs/js/horas.js';
@@ -187,7 +187,7 @@ test('"ahora" usa la zona elegida y no una fija', () => {
 test('datos incompletos (de versiones anteriores) se completan al importar', () => {
   const viejo = JSON.stringify({ app: 'control-asistencia', datos: { v: 1, empleados: [], tramos: [], turnos: [] } });
   const r = A.importarCopia(viejo);
-  assert.ok(r.ok); assert.deepEqual(r.datos.ajustes, { organizacion: '', descripcion: '', zona: '', bienvenida: false, encuadreAuto: true }); assert.ok(Array.isArray(r.datos.excepciones));
+  assert.ok(r.ok); assert.deepEqual(r.datos.ajustes, { organizacion: '', descripcion: '', zona: '', bienvenida: false, encuadreAuto: true, inicioSemana: 0 }); assert.ok(Array.isArray(r.datos.excepciones));
 });
 
 test('primer paso: nombre, descripción y personas (una por línea, sin repetir)', () => {
@@ -417,4 +417,22 @@ test('encuadre al turno: el sistema lo hace solo para todos; la regla general se
   assert.match(A.encuadrarDia(st, luis, F, false).error, /motivo/);
   assert.ok(A.encuadrarDia(st, luis, F, false, 'la persona lo pidió').ok);
   assert.equal(st.correcciones.at(-1).motivo, 'la persona lo pidió');
+});
+
+test('la semana puede empezar cualquier día: lunesDe, la tabla y las semanas guardadas siguen ese día', () => {
+  const st = nuevo('Ana'), ana = id(st, 'Ana'); reloj(10 * 60, '2026-12-16');            // miércoles
+  assert.equal(lunesDe('2026-12-16'), '2026-12-14');                                         // de fábrica: lunes
+  assert.ok(A.guardarAjustes(st, { organizacion: '', descripcion: '', zona: '', inicioSemana: 2 }).ok);
+  fijarInicioSemana(st.ajustes.inicioSemana);
+  try {
+    assert.equal(lunesDe('2026-12-16'), '2026-12-16'); assert.equal(lunesDe('2026-12-15'), '2026-12-09'); assert.equal(lunesDe('2026-12-22'), '2026-12-16');
+    assert.deepEqual(diasDeSemana(), ['Mié', 'Jue', 'Vie', 'Sáb', 'Dom', 'Lun', 'Mar']);
+    st.tramos.push({ id: 950, empId: ana, fecha: '2026-12-21', entrada: 9 * 60, salida: 16 * 60 });   // lunes: cae en la semana que empezó el miércoles 16
+    const t = S.tablaSemana(st, '2026-12-16');
+    assert.deepEqual(t.filas[0].dias.map(d => d.fecha), ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22']);
+    assert.equal(t.filas[0].dias[5].hubo, true); assert.equal(S.resumenSemana(st, '2026-12-16').filas[0].total, 7 * 60);
+    assert.equal(S.resumenSemana(st, '2026-12-09').filas[0].total, 0);
+    assert.match(A.guardarAjustes(st, { organizacion: '', descripcion: '', zona: 'Zona/Mala' }).error, /zona/i);
+    assert.ok(A.guardarAjustes(st, { organizacion: '', descripcion: '', zona: '', inicioSemana: 9 }).ok); assert.equal(st.ajustes.inicioSemana, 0);   // un valor inválido vuelve a lunes
+  } finally { fijarInicioSemana(0); }
 });

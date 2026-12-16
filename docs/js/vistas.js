@@ -1,6 +1,6 @@
 // Pantallas. Cada vista recibe { st, ui, p } y devuelve HTML. `acciones` y `formularios` atienden los toques y envíos.
 import { hTxt, difTxt, aMin, deMin, deMinSalida, salidaMin } from './horas.js';
-import { ahora, zonaActiva, fijarZona, DIAS, DIAS_LARGOS, diaSemana, lunesDe, sumarDias, fechaCorta, fechaCompleta, fechaLarga, rangoSemana, primerDiaMes, sumarMeses, nombreMes, rangoCorto } from './fechas.js';
+import { ahora, zonaActiva, fijarZona, fijarInicioSemana, diasDeSemana, DIAS, DIAS_LARGOS, diaSemana, lunesDe, sumarDias, fechaCorta, fechaCompleta, fechaLarga, rangoSemana, primerDiaMes, sumarMeses, nombreMes, rangoCorto } from './fechas.js';
 import * as S from './servicios.js';
 import * as A from './acciones.js';
 import { esc, toast, confirmar, formulario } from './ui.js';
@@ -182,7 +182,6 @@ const conmutador = actual => `<div class="mb-4 grid grid-cols-2 rounded-xl borde
   <a href="#/semana" role="tab" aria-selected="${actual === 'semana'}" class="flex min-h-[44px] items-center justify-center rounded-lg ${actual === 'semana' ? 'bg-blue-700 text-white' : ''}">Semana</a>
   <a href="#/mes" role="tab" aria-selected="${actual === 'mes'}" class="flex min-h-[44px] items-center justify-center rounded-lg ${actual === 'mes' ? 'bg-blue-700 text-white' : ''}">Mes</a></div>`;
 
-const DIAS_TABLA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const corto = txt => txt.replace(' min', ' m');   // en la tabla del celular: '7 h 38 m'
 const mmin = m => corto(hTxt(m));
 /** Tabla de la semana. modo 'registrado': el horario y las horas de dentro y de fuera del turno, tal como se marcaron.
@@ -205,7 +204,7 @@ function tablaSemanaHtml(t, lunes, modo) {
     }
     return `<td class="${cl}"><a class="cel" href="${url}" aria-label="${esc(emp.nombre)}, ${S.horarioTxt(d)}, ${hTxt(d.total)}">${cuerpo}${d.porRevisar ? '<span class="tr">*</span>' : ''}</a></td>`;
   };
-  const cab = Array.from({ length: 7 }, (_, i) => { const f = sumarDias(lunes, i); return `<th scope="col">${DIAS_TABLA[i]}<small>${fechaCorta(f)}</small></th>`; }).join('');
+  const cab = Array.from({ length: 7 }, (_, i) => { const f = sumarDias(lunes, i); return `<th scope="col">${diasDeSemana()[i]}<small>${fechaCorta(f)}</small></th>`; }).join('');
   const tot = f => `${corto(hTxt(f.total))}<small class="block text-[9px] font-normal text-slate-500">${enc ? `${mmin(f.normales)} normales${f.extraMin ? ` · ${mmin(f.extraMin)} extra` : ''}${f.extraExtraMin ? ` · ${mmin(f.extraExtraMin)} extra extra` : ''}` : `${mmin(f.dentro)} dentro${f.fuera ? ` · ${mmin(f.fuera)} fuera` : ''}`}</small>${f.porRevisar ? '<small class="block text-[9px] font-semibold text-amber-700">por revisar</small>' : ''}`;
   return `<div class="-mx-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white" role="region" aria-label="${enc ? 'Horas con encuadre' : 'Horas registradas'}" tabindex="0">
     <table class="tabla-sem" id="${id}"><thead><tr><th class="nom" scope="col">Persona</th>${cab}<th class="tot !bg-slate-900 !text-white" scope="col">Total</th></tr></thead>
@@ -240,7 +239,7 @@ function vistaSemana({ st, ui }) {
           <div class="pt-1">${boton(`Volver a cerrar (versión ${ultimo.version + 1})`, 'data-a="cerrar-semana"', 'bg-blue-700 text-white font-semibold')}</div>` : '<p>Sin cambios desde la entrega.</p>'}</div>`
     : `<div class="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-teal-100 p-4 text-sm text-teal-900"><span><b>Semana abierta.</b> Los totales se actualizan al marcar.</span>${boton('Cerrar semana', 'data-a="cerrar-semana"', 'bg-white font-semibold')}</div>`;
   const cabeza = `${conmutador('semana')}<div class="mb-4 space-y-3">${stepper(flecha('←', 'data-a="sem" data-d="-7"', 'Semana anterior'),
-    `<h1 class="text-xl font-bold">Semana ${rangoSemana(lunes)}</h1><p class="text-sm text-slate-500">de lunes a domingo</p>`, flecha('→', 'data-a="sem" data-d="7"', 'Semana siguiente'))}
+    `<h1 class="text-xl font-bold">Semana ${rangoSemana(lunes)}</h1><p class="text-sm text-slate-500">de ${diasDeSemana(true)[0].toLowerCase()} a ${diasDeSemana(true)[6].toLowerCase()}</p>`, flecha('→', 'data-a="sem" data-d="7"', 'Semana siguiente'))}
     ${botonesExportar('horas-semana')}
     <a href="#/editar-semana" class="flex min-h-[48px] items-center justify-center rounded-xl border border-blue-300 bg-blue-50 px-4 text-sm font-semibold text-blue-800">Registrar o corregir las horas de esta semana</a></div>`;
   if (!filas.length) return cabeza + vacio('No hay personas activas.');
@@ -444,6 +443,9 @@ function vistaAjustes({ st }) {
       ${tarjeta(`<label class="mb-1 block text-sm text-slate-600" for="aj-zona">Zona horaria</label>
         <select id="aj-zona" name="zona" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base">${opciones.map(([v, l]) => `<option value="${esc(v)}" ${v === actual ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
         <p class="mt-2 text-sm text-slate-600">Ahora son <b>${deMin(a.min)}</b> del ${fechaLarga(a.fecha)}. Las marcas “Entró” y “Salió” usan esta hora.</p>`)}
+      ${tarjeta(`<label class="mb-1 block text-sm text-slate-600" for="aj-semana">La semana empieza el</label>
+        <select id="aj-semana" name="inicioSemana" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base">${DIAS_LARGOS.map((n, i) => `<option value="${i}" ${(st.ajustes.inicioSemana || 0) === i ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        <p class="mt-2 text-sm text-slate-600">Las pantallas de Semana y Mes, la tabla, el cierre de semana, los informes en PDF y Excel y el registro de visitas cuentan las semanas desde ese día. Lo ya guardado no se toca.</p>`)}
       ${tarjeta(`<label class="flex min-h-[44px] cursor-pointer items-start gap-3"><input type="checkbox" name="encuadreAuto" ${st.ajustes.encuadreAuto !== false ? 'checked' : ''} class="mt-0.5 h-6 w-6 accent-blue-700">
         <span class="text-sm"><b class="block">Encuadrar las horas al turno automáticamente</b><span class="text-slate-500">Si alguien trabajó fuera de su turno y no completó las horas del turno, esas horas pasan solas a completarlo (de 14:00 a 19:00 con turno de 9:00 a 17:00 son 5 h normales). Las horas registradas siempre se ven aparte, en la tabla de la semana. Un día se puede dejar como se registró desde su pantalla.</span></span></label>`)}
       ${tarjeta(`<label class="flex min-h-[44px] cursor-pointer items-start gap-3"><input type="checkbox" name="visitasActivo" ${st.visitas.activo ? 'checked' : ''} class="mt-0.5 h-6 w-6 accent-blue-700">
@@ -643,7 +645,7 @@ export const acciones = {
     if (fallo(r)) return false;
     const ok = await confirmar({ titulo: '¿Restaurar esta copia?', mensaje: `Reemplaza TODOS los datos de este teléfono por los de la copia (${r.datos.empleados.length} personas, ${r.datos.tramos.length} marcas).`, boton: 'Sí, restaurar', peligro: true });
     if (!ok) return false;
-    Object.keys(st).forEach(k => delete st[k]); Object.assign(st, r.datos); ui.semana = null; ui.fecha = null; toast('Copia restaurada.'); return true;
+    Object.keys(st).forEach(k => delete st[k]); Object.assign(st, r.datos); fijarZona(st.ajustes.zona); fijarInicioSemana(st.ajustes.inicioSemana); ui.semana = null; ui.fecha = null; toast('Copia restaurada.'); return true;
   },
   'borrar-todo': async ({ st, ui }) => {
     const ok = await confirmar({ titulo: '¿Borrar todos los datos?', mensaje: 'Se eliminan personas, horas, turnos y disponibilidad de este teléfono. Esto no se puede deshacer. Guarda una copia antes.', boton: 'Sí, borrar todo', peligro: true });
@@ -659,11 +661,11 @@ export const formularios = {
     V.guardarOpciones(st, { activo: f.get('visitasActivo') === 'on' });
     toast(r.agregadas ? `Listo. ${r.agregadas} ${r.agregadas === 1 ? 'persona agregada' : 'personas agregadas'}.` : 'Listo. Agrega personas cuando quieras.'); return true;
   },
-  ajustes: ({ st, form }) => {
-    const f = new FormData(form), r = A.guardarAjustes(st, { organizacion: f.get('organizacion'), descripcion: f.get('descripcion'), zona: f.get('zona'), encuadreAuto: f.get('encuadreAuto') === 'on' });
+  ajustes: ({ st, ui, form }) => {
+    const f = new FormData(form), r = A.guardarAjustes(st, { organizacion: f.get('organizacion'), descripcion: f.get('descripcion'), zona: f.get('zona'), encuadreAuto: f.get('encuadreAuto') === 'on', inicioSemana: f.get('inicioSemana') });
     if (r.error) { toast(r.error, 'error'); return false; }
     V.guardarOpciones(st, { activo: f.get('visitasActivo') === 'on' });
-    fijarZona(st.ajustes.zona); toast('Ajustes guardados.'); return true;
+    fijarZona(st.ajustes.zona); fijarInicioSemana(st.ajustes.inicioSemana); ui.semana = null; ui.mes = null; ui.vSemana = null; toast('Ajustes guardados.'); return true;
   },
   'guardar-dia': ({ st, ui, form }) => {
     const fecha = ui.fecha || ahora().fecha, f = new FormData(form), filas = {};

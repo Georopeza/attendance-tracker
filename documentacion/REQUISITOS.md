@@ -55,6 +55,10 @@ Si algo cambia, se actualiza aquí primero.
   fuera del turno) y la tabla 2 («Con encuadre»: normales, extra, extra extra y cuánto se pasó), en pantalla, PDF (hojas 1 y 2, horizontales) y Excel
   (hojas «Registrado» y «Con encuadre»). Se puede apagar para todos en Más → Ajustes, y un día se puede invertir desde su pantalla (bloque «Encuadre al
   turno»; en semanas entregadas pide motivo). El total del día no cambia. Se calcula en `calcularDia` (`horas.js`).
+- **La semana empieza el día que se elija (decisión del responsable: en su caso, los miércoles, porque ese día se piden los horarios):** Más → Ajustes →
+  «La semana empieza el» (de fábrica, lunes). Rige para las pantallas Semana y Mes, la tabla de dos hojas, el cierre de semana, el PDF y el Excel y el registro
+  de visitas. Se guarda en `ajustes.inicioSemana` (0 = lunes … 6 = domingo) y `lunesDe` (`fechas.js`) lo respeta. Lo ya guardado no se toca ni se reparte
+  de nuevo: las semanas cerradas siguen identificadas por su primer día.
 - **Resumen semanal en una sola tabla:** la pantalla Semana muestra, por defecto, una tabla con una fila por persona y una columna por día
   (lunes a domingo), más el Total por persona y una fila Equipo; son dos tablas seguidas (registrada y con encuadre, ver arriba). En cada celda de la
   primera: el horario (`+1` si salió de madrugada, `×2` si hubo dos tramos) y las horas dentro y fuera del turno; fondo verde, ámbar (por revisar), violeta (día sin turno). Tocar una celda abre "Corregir el día". Un interruptor Tabla / Tarjetas permite volver a

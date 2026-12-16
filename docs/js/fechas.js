@@ -23,7 +23,14 @@ export function ahora() {
 const utc = f => { const [y, m, d] = f.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
 export const diaSemana = f => (utc(f).getUTCDay() + 6) % 7; // 0 = lunes
 export function sumarDias(f, n) { const d = utc(f); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
-export const lunesDe = f => sumarDias(f, -diaSemana(f));
+// Día en que empieza la semana (0 = lunes ... 6 = domingo; se elige en Ajustes). `lunesDe` devuelve el primer día de la semana de una fecha,
+// sea cual sea ese día: el nombre se quedó de cuando solo había semanas de lunes a domingo.
+let inicioSemana = 0;
+export const fijarInicioSemana = n => { n = Number(n); inicioSemana = Number.isInteger(n) && n >= 0 && n <= 6 ? n : 0; };
+export const inicioSemanaActivo = () => inicioSemana;
+export const lunesDe = f => sumarDias(f, -((diaSemana(f) - inicioSemana + 7) % 7));
+/** Los nombres de los días en el orden de la semana de la app: ['Mié', 'Jue', ..., 'Mar'] si empieza el miércoles. */
+export const diasDeSemana = (largos = false) => Array.from({ length: 7 }, (_, i) => (largos ? DIAS_LARGOS : DIAS)[(inicioSemana + i) % 7]);
 export const fechaCorta = f => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
 export const fechaCompleta = f => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`;
 export const fechaLarga = f => `${DIAS_LARGOS[diaSemana(f)].toLowerCase()} ${Number(f.slice(8, 10))} de ${MESES[Number(f.slice(5, 7)) - 1]}`;

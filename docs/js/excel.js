@@ -1,7 +1,7 @@
 // Informes en Excel (se generan en el teléfono). Usa xlsx-js-style (carpeta vendor/).
 // Las horas van como números de Excel con formato [h]:mm para poder sumarlas, y también en horas decimales.
 import { deMin, deMinSalida, hTxt } from './horas.js';
-import { ahora, DIAS_LARGOS, diaSemana, fechaCompleta, fechaCorta, sumarDias, ultimoDiaMes, nombreMes } from './fechas.js';
+import { ahora, diasDeSemana, DIAS_LARGOS, diaSemana, fechaCompleta, fechaCorta, sumarDias, ultimoDiaMes, nombreMes } from './fechas.js';
 import * as S from './servicios.js';
 
 const FINO = { style: 'thin', color: { rgb: 'C9D1DC' } };
@@ -83,7 +83,7 @@ export function excelHorasSemana(st, lunes) {
     });
   }
   // Hojas "Registrado" y "Con encuadre": una fila por persona y una columna por día.
-  const t = S.tablaSemana(st, lunes), DIAS_C = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const t = S.tablaSemana(st, lunes), DIAS_C = diasDeSemana();
   const WRAP = { alignment: { wrapText: true, horizontal: 'center', vertical: 'center' } };
   const estiloDia = d => ({ ...(d.sinTurno ? { fill: { fgColor: { rgb: 'EDE3FF' } } } : d.porRevisar ? ESTILO.revisar : {}), ...WRAP, border: ESTILO.celda.border });
   const registrado = d => !d.hubo ? c('', ESTILO.gris)

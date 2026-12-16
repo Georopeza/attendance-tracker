@@ -4,10 +4,10 @@ import { RUTAS, acciones, formularios } from './vistas.js';
 import { alEscribirVisita, alCambiarVisita } from './visitas-vistas.js';
 import { alEditarFila, alEscribirMotivo } from './editar-semana.js';
 import { toast, esc } from './ui.js';
-import { fijarZona } from './fechas.js';
+import { fijarZona, fijarInicioSemana } from './fechas.js';
 
 const st = cargar();
-fijarZona(st.ajustes.zona);
+fijarZona(st.ajustes.zona); fijarInicioSemana(st.ajustes.inicioSemana);
 const ui = { semanaVista: (() => { try { return localStorage.getItem('semanaVista') === 'tarjetas' ? 'tarjetas' : 'tabla'; } catch { return 'tabla'; } })(), modo: 'momento', fecha: null, semana: null, abiertos: new Set(), errores: {}, erroresDia: {}, valoresDia: null, verArchivados: false, vigencia: null, sugDia: null, errorDia: '' };
 const app = document.getElementById('app');
 const PESTAÑAS_BASE = [['hoy', 'Hoy', '#/hoy', 'M5 13l4 4L19 7'], ['semana', 'Semana', '#/semana', 'M4 6h16M4 12h16M4 18h10'], ['mas', 'Más', '#/mas', 'M5 12h.01M12 12h.01M19 12h.01']];

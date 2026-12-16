@@ -345,11 +345,11 @@ export function cerrarSemana(st, lunes) {
 }
 
 // ---------- ajustes ----------
-export function guardarAjustes(st, { organizacion, descripcion, zona, encuadreAuto }) {
+export function guardarAjustes(st, { organizacion, descripcion, zona, encuadreAuto, inicioSemana }) {
   zona = (zona || '').trim();
   if (zona && !zonaValida(zona)) return err('La zona horaria no es válida.');
   if (encuadreAuto !== undefined && !!encuadreAuto !== (st.ajustes.encuadreAuto !== false)) st.encuadres = [];   // al cambiar la regla general se olvidan los días que la contradecían
-  st.ajustes = { ...st.ajustes, organizacion: (organizacion || '').trim().slice(0, 60), descripcion: (descripcion || '').trim().slice(0, 100), zona, ...(encuadreAuto === undefined ? {} : { encuadreAuto: !!encuadreAuto }) };
+  st.ajustes = { ...st.ajustes, organizacion: (organizacion || '').trim().slice(0, 60), descripcion: (descripcion || '').trim().slice(0, 100), zona, ...(encuadreAuto === undefined ? {} : { encuadreAuto: !!encuadreAuto }), ...(inicioSemana === undefined || inicioSemana === null || inicioSemana === '' ? {} : { inicioSemana: Number(inicioSemana) >= 0 && Number(inicioSemana) <= 6 ? Math.trunc(Number(inicioSemana)) : 0 }) };
   return ok();
 }
 

@@ -73,7 +73,7 @@ export function resumenSemana(st, lunes) {
   return { filas, promedio };
 }
 
-/** Tabla de la semana: una fila por persona y una columna por día (lunes a domingo). Cada día trae la primera entrada,
+/** Tabla de la semana: una fila por persona y una columna por día (de primer a último día de la semana). Cada día trae la primera entrada,
  *  la última salida (null = sin salida), cuántos tramos hubo, el total redondeado y si hubo extra / extra extra. */
 export function tablaSemana(st, lunes) {
   const equipoDias = Array(7).fill(0);
