@@ -44,9 +44,9 @@ test('Excel de horas: resumen con totales sumables y detalle por día', async ()
   const { blob, nombre } = excelHorasSemana(st, '2026-11-16');
   assert.equal(nombre, 'horas-semana-2026-11-16.xlsx');
   const wb = await leer(blob);
-  assert.deepEqual(plano(wb.SheetNames), ['Semana', 'Resumen', 'Detalle']);
-  const sem = wb.Sheets['Semana'], celdas = Object.keys(sem).filter(k => /^[A-Z]+\d+$/.test(k)).map(k => String(sem[k].v));
-  assert.ok(celdas.some(v => v.startsWith('09:02–16:40\n7 h 38 min*')), 'la hoja Semana trae horario arriba y horas abajo');
+  assert.deepEqual(plano(wb.SheetNames), ['Registrado', 'Con encuadre', 'Resumen', 'Detalle']);
+  const sem = wb.Sheets['Registrado'], celdas = Object.keys(sem).filter(k => /^[A-Z]+\d+$/.test(k)).map(k => String(sem[k].v));
+  assert.ok(celdas.some(v => v.startsWith('09:02–16:40\n6 h 58 min dentro\n40 min fuera')), 'la hoja Registrado trae horario arriba y las horas dentro y fuera del turno');
   const res = wb.Sheets['Resumen'];
   const luis = Object.keys(res).filter(k => res[k].v === 'Luis Mora')[0];
   const fila = luis.slice(1);

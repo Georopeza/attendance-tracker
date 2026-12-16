@@ -1,4 +1,4 @@
-// Prueba de punta a punta: encuadre de horas al turno (opcional, por día) en un celular simulado.
+// Prueba de punta a punta: encuadre automático de las horas al turno (dos tablas: registrado y con encuadre) en un celular simulado.
 // Antes: cd docs && python3 -m http.server 8780      Uso: node pruebas/e2e-encuadre.cjs
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -29,45 +29,43 @@ const esp = ms => new Promise(r => setTimeout(r, ms));
   await page.reload(); await page.waitForSelector('main'); await esp(300);
   const ana = await page.evaluate(() => JSON.parse(localStorage.getItem('asistencia:v1')).empleados.find(e => e.nombre === 'Ana Pérez').id);
 
-  // 1) La semana (tabla) muestra lo registrado: 2 h dentro del turno + 3 h extra = 5 h
+  // 1) La semana trae dos tablas. Registrado: el martes 14:00 a 19:00 = 3 h dentro del turno + 2 h fuera
   await page.goto(BASE + '#/semana'); await esp(300);
-  const celda = page.locator('#tabla-semana tbody tr', { hasText: 'Ana Pérez' }).locator('td').nth(1);
-  ok(await celda.locator('text=14:00').count() === 1 && await celda.locator('text=5 h').count() === 1 && await celda.locator('.pt-az').count() === 1, 'sin encuadre la celda del martes muestra 14:00 a 19:00, 5 h y el punto azul de extra');
+  const reg = page.locator('#tabla-semana tbody tr', { hasText: 'Ana Pérez' }).locator('td').nth(1);
+  ok(await reg.locator('text=14:00').count() === 1 && await reg.locator('text=3 h dentro').count() === 1 && await reg.locator('text=2 h fuera').count() === 1, 'tabla 1 (registrado): 14:00 a 19:00, 3 h dentro y 2 h fuera del turno');
+  // 2) Con encuadre (automático, sin que nadie lo pida): 5 h normales, nada de extra, y marca de lo pasado
+  const enc = page.locator('#tabla-encuadre tbody tr', { hasText: 'Ana Pérez' }).locator('td').nth(1);
+  ok(await enc.locator('text=5 h').count() >= 1 && await enc.locator('text=extra').count() === 0 && await enc.locator('text=pasó 2 h').count() === 1, 'tabla 2 (con encuadre): 5 h normales, sin extra, pasaron 2 h al turno');
+  ok(await page.locator('text=Esta semana se pasaron').count() === 1, 'la pantalla dice cuántas horas se pasaron en total');
+  const total1 = await page.locator('#tabla-semana tbody tr', { hasText: 'Ana Pérez' }).locator('td.tot').first().innerText();
+  const total2 = await page.locator('#tabla-encuadre tbody tr', { hasText: 'Ana Pérez' }).locator('td.tot').first().innerText();
+  ok(total1.split('\n')[0] === total2.split('\n')[0], 'el total de la persona es el mismo en las dos tablas -> ' + total1.split('\n')[0]);
+  await page.screenshot({ path: `${OUT}/1-dos-tablas.png`, fullPage: true });
+  // el miércoles (cumplió el turno) queda igual en las dos
+  const enc2 = page.locator('#tabla-encuadre tbody tr', { hasText: 'Ana Pérez' }).locator('td').nth(2);
+  ok(await enc2.locator('text=pasó').count() === 0, 'un día que cumplió el turno no tiene horas pasadas');
 
-  // 2) En el día: se ve lo registrado y lo que quedaría con encuadre, y no pasa nada hasta que se pide
-  await celda.locator('a').click(); await esp(300);
-  ok(await page.locator('#bloque-encuadre').count() === 1, 'el día muestra el bloque de encuadre');
+  // 3) El día muestra registrado vs con encuadre y se puede dejar como se registró
+  await reg.locator('a').click(); await esp(300);
   const filas = await page.locator('#bloque-encuadre tbody tr').allTextContents();
-  ok(/3 h.*5 h/.test(filas[0]) && /2 h.*0 h/.test(filas[1]), 'registrado 3 h normales / 2 h extra; con encuadre 5 h normales / 0 h extra -> ' + filas.join(' | '));
-  await page.screenshot({ path: `${OUT}/1-bloque.png`, fullPage: true });
-  const antes = await page.evaluate(() => JSON.parse(localStorage.getItem('asistencia:v1')).encuadres || []);
-  ok(antes.length === 0, 'todavía no se encuadró nada');
-
-  // 3) Se pide el encuadre
-  await page.locator('#bloque-encuadre button:text-is("Encuadrar al turno")').click(); await esp(300);
-  const despues = await page.evaluate(() => JSON.parse(localStorage.getItem('asistencia:v1')).encuadres);
-  ok(despues.length === 1 && despues[0].endsWith('|2026-11-24'), 'el día quedó marcado como encuadrado');
+  ok(/3 h.*5 h/.test(filas[0]) && /2 h.*0 h/.test(filas[1]), 'registrado 3 h normales / 2 h extra; con encuadre 5 h / 0 h -> ' + filas.join(' | '));
+  ok(await page.locator('#bloque-encuadre >> text=automático').count() === 1, 'el bloque dice que lo hizo el sistema');
+  await page.screenshot({ path: `${OUT}/2-bloque.png`, fullPage: true });
+  await page.locator('#bloque-encuadre button:text-is("Dejar este día como se registró")').click(); await esp(300);
   await page.goto(BASE + '#/semana'); await esp(300);
-  const celda2 = page.locator('#tabla-semana tbody tr', { hasText: 'Ana Pérez' }).locator('td').nth(1);
-  ok(await celda2.locator('.pt-az').count() === 0 && await celda2.locator('text=enc.').count() === 1, 'con encuadre ya no hay extra y la celda dice "enc."');
-  await page.screenshot({ path: `${OUT}/2-tabla.png`, fullPage: true });
-  await celda2.locator('a').click(); await esp(300);
-  ok(await page.locator('#bloque-encuadre >> text=aplicado').count() === 1 && await page.locator('#bloque-encuadre >> text=Quitar el encuadre').count() === 1, 'el bloque dice "aplicado" y ofrece quitarlo');
+  const enc3 = page.locator('#tabla-encuadre tbody tr', { hasText: 'Ana Pérez' }).locator('td').nth(1);
+  ok(await enc3.locator('text=+2 h extra').count() === 1 && await enc3.locator('text=pasó').count() === 0, 'dejando el día como se registró vuelve el extra de 2 h');
 
-  // 4) El miércoles (cumplió el turno) no ofrece encuadre
-  await page.goto(BASE + `#/dia/${ana}/2026-11-25`); await esp(300);
-  ok(await page.locator('#bloque-encuadre').count() === 0, 'un día sin horas fuera del turno no ofrece encuadre');
-
-  // 5) PDF: trae el bloque con lo registrado y lo encuadrado
-  await page.goto(BASE + '#/semana'); await esp(300);
+  // 4) PDF: hoja 1 registrado, hoja 2 con encuadre
   const [descarga] = await Promise.all([page.waitForEvent('download'), page.locator('button:text-is("Descargar PDF")').click()]);
   const ruta = `${OUT}/semana.pdf`; await descarga.saveAs(ruta);
   ok(fs.statSync(ruta).size > 5000, 'el PDF se genera');
 
-  // 6) Se quita el encuadre: vuelve a lo registrado
-  await page.goto(BASE + `#/dia/${ana}/2026-11-24`); await esp(300);
-  await page.locator('#bloque-encuadre button:text-is("Quitar el encuadre (dejar como se registró)")').click(); await esp(300);
-  ok((await page.evaluate(() => JSON.parse(localStorage.getItem('asistencia:v1')).encuadres)).length === 0, 'al quitarlo vuelve a como se registró');
+  // 5) Apagar el encuadre automático en Ajustes: todo queda como se registró
+  await page.goto(BASE + '#/ajustes'); await esp(300);
+  await page.locator('input[name=encuadreAuto]').uncheck(); await page.locator('button:text-is("Guardar ajustes")').click(); await esp(300);
+  await page.goto(BASE + '#/semana'); await esp(300);
+  ok(await page.locator('text=Con encuadre al turno (apagado)').count() === 1 && await page.locator('#tabla-encuadre').locator('text=pasó').count() === 0, 'con el encuadre apagado no se pasa ninguna hora');
 
   ok(errores.length === 0, 'sin errores en consola' + (errores.length ? ': ' + errores.join(' | ') : ''));
   await browser.close();

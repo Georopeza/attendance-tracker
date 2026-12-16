@@ -231,16 +231,15 @@ export function corregirDia(st, empId, fecha, cambios) {
   return ok();
 }
 
-/** Encuadre de un día: pasa las horas trabajadas fuera del turno a completar las del turno (o lo quita). En una semana ya entregada pide motivo. */
+/** Encuadre de un día: rige la regla general (Ajustes: el sistema encuadra solo, para todas las personas); aquí se decide un día aparte,
+ *  aplicándolo (pasa las horas de fuera del turno a completar las del turno) o dejándolo como se registró. En una semana ya entregada pide motivo. */
 export function encuadrarDia(st, empId, fecha, aplicar, motivo = '') {
   const semana = lunesDe(fecha), cerrada = !!ultimoCierre(st, semana);
   if (cerrada && !motivo.trim()) return err('Esta semana ya fue entregada: escribe el motivo del cambio.');
-  const clave = `${empId}|${fecha}`;
+  if (aplicar && !resumenDia(st, empId, fecha).encuadrable) return err('Ese día no hay horas fuera del turno que se puedan pasar al turno.');
+  const clave = `${empId}|${fecha}`, general = st.ajustes.encuadreAuto !== false;
   st.encuadres = (st.encuadres || []).filter(k => k !== clave);
-  if (aplicar) {
-    if (!resumenDia(st, empId, fecha).encuadrable) return err('Ese día no hay horas fuera del turno que se puedan pasar al turno.');
-    st.encuadres.push(clave);
-  }
+  if (!!aplicar !== general) st.encuadres.push(clave);      // solo se guarda lo que contradice la regla general
   if (cerrada) st.correcciones.push({ fecha, empId, motivo: motivo.trim(), cuando: ahora().fecha });
   return ok();
 }
@@ -346,10 +345,11 @@ export function cerrarSemana(st, lunes) {
 }
 
 // ---------- ajustes ----------
-export function guardarAjustes(st, { organizacion, descripcion, zona }) {
+export function guardarAjustes(st, { organizacion, descripcion, zona, encuadreAuto }) {
   zona = (zona || '').trim();
   if (zona && !zonaValida(zona)) return err('La zona horaria no es válida.');
-  st.ajustes = { ...st.ajustes, organizacion: (organizacion || '').trim().slice(0, 60), descripcion: (descripcion || '').trim().slice(0, 100), zona };
+  if (encuadreAuto !== undefined && !!encuadreAuto !== (st.ajustes.encuadreAuto !== false)) st.encuadres = [];   // al cambiar la regla general se olvidan los días que la contradecían
+  st.ajustes = { ...st.ajustes, organizacion: (organizacion || '').trim().slice(0, 60), descripcion: (descripcion || '').trim().slice(0, 100), zona, ...(encuadreAuto === undefined ? {} : { encuadreAuto: !!encuadreAuto }) };
   return ok();
 }
 

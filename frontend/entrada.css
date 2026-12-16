@@ -17,17 +17,19 @@
   .tabla-sem .no { color: #cbd5e1; }
   .tabla-sem .hor { font-weight: 700; font-size: 9.5px; line-height: 1.15; letter-spacing: -.2px; }
   .tabla-sem .hor span { display: block; }
-  .tabla-sem .dur { display: block; font-size: 8px; letter-spacing: -.2px; color: #475569; margin-top: 2px; white-space: nowrap; }
+  .tabla-sem .dur { display: block; font-size: 7.5px; letter-spacing: -.3px; color: #475569; margin-top: 2px; white-space: nowrap; }
   .tabla-sem .pts { display: flex; justify-content: center; gap: 2px; margin-top: 2px; min-height: 6px; }
   .tabla-sem .pt { width: 6px; height: 6px; border-radius: 9999px; }
   .tabla-sem .pt-az { background: #2457d6; } .tabla-sem .pt-rs { background: #be123c; }
-  .tabla-sem .tr { font-size: 8px; color: #64748b; font-weight: 400; }
+  .tabla-sem .dur.fu { color: #1d4ed8; } .tabla-sem .dur.fu-xx { color: #be123c; }
+  .tabla-sem .hor.big { font-size: 11px; margin-top: 4px; letter-spacing: 0; }
+  .tabla-sem .tr { display: block; font-size: 8px; color: #64748b; font-weight: 400; } .tabla-sem .tr.mv { color: #0f766e; font-weight: 600; }
   @media (min-width: 768px) {
     .tabla-sem th, .tabla-sem td { padding: 8px 6px; }
     .tabla-sem thead th { font-size: 14px; } .tabla-sem thead th small { font-size: 11px; }
     .tabla-sem th.nom { width: 150px; font-size: 15px; } .tabla-sem .tot { width: 100px; font-size: 15px; }
     .tabla-sem tfoot th, .tabla-sem tfoot td { font-size: 15px; }
     .tabla-sem .hor { font-size: 12px; letter-spacing: 0; } .tabla-sem .hor span { display: inline; } .tabla-sem .hor span + span::before { content: '–'; }
-    .tabla-sem .dur { font-size: 11px; } .tabla-sem .tr { font-size: 10px; } .tabla-sem a.cel { min-height: 48px; }
+    .tabla-sem .dur { font-size: 11px; } .tabla-sem .hor.big { font-size: 14px; } .tabla-sem .tr { font-size: 10px; } .tabla-sem a.cel { min-height: 48px; }
   }
 }

@@ -47,17 +47,17 @@ Si algo cambia, se actualiza aquí primero.
   ("de 7 h extra, 5 h fueron en sábado").
 - **Redondeo sobre el total del día**: fracción de 0–15 min baja a la hora, 45–59 sube, 16–44 queda
   **exacto y marcado "por revisar"** para que la coordinación decida (ajuste manual con motivo en bitácora).
-- **Encuadre al turno, opcional y por día (decisión del responsable):** las horas extra solo existen si se cumplió el turno. Primero se ven
-  las **horas registradas** tal cual; si la persona lo pide, el responsable aplica el **encuadre** de ese día (pantalla del día, bloque
-  «Encuadre al turno», con la comparación Registrado / Con encuadre; se puede quitar; en semanas entregadas pide motivo; se guarda en `st.encuadres`).
-  Con encuadre, lo trabajado fuera del turno (después de su fin) **completa las horas que faltaron dentro del turno**, como si se corriera el horario: con turno de 9:00 a 17:00, quien trabaja
-  de 14:00 a 19:00 tiene 5 h normales y ninguna extra; de 16:00 a 20:00, 4 h normales. Solo lo que sobra después de cumplir el turno
-  es extra (hasta las 12 a.m.) o extra extra (después de las 12 a.m.); lo que sobra son las últimas horas del día. Lo trabajado **antes**
-  del inicio del turno sigue sin contar. Se calcula en `calcularDia` (`horas.js`).
+- **Encuadre al turno, automático (decisión del responsable):** las horas extra solo existen si se cumplió el turno. El **sistema lo hace solo, para todas
+  las personas**: a quien trabajó fuera de su turno (después de su fin) sin completar el de adentro, esas horas se le pasan a completarlo, como si se
+  corriera el horario: con turno de 9:00 a 17:00, de 14:00 a 19:00 son 5 h normales y ninguna extra; de 16:00 a 20:00, 4 h normales; de 14:00 a 23:00,
+  8 h normales y 1 h extra. Solo lo que sobra es extra (hasta las 12 a.m.) o extra extra (después); lo que sobra son las últimas horas del día. Lo
+  trabajado **antes** del inicio del turno no cuenta. **Siempre se ven las dos cosas:** la tabla semanal 1 («Horas registradas»: horario, horas dentro y
+  fuera del turno) y la tabla 2 («Con encuadre»: normales, extra, extra extra y cuánto se pasó), en pantalla, PDF (hojas 1 y 2, horizontales) y Excel
+  (hojas «Registrado» y «Con encuadre»). Se puede apagar para todos en Más → Ajustes, y un día se puede invertir desde su pantalla (bloque «Encuadre al
+  turno»; en semanas entregadas pide motivo). El total del día no cambia. Se calcula en `calcularDia` (`horas.js`).
 - **Resumen semanal en una sola tabla:** la pantalla Semana muestra, por defecto, una tabla con una fila por persona y una columna por día
-  (lunes a domingo), más el Total por persona y una fila Equipo. En cada celda: arriba la primera entrada y la última salida
-  (`+1` si salió de madrugada, `×2` si hubo dos tramos), abajo las horas del día; fondo verde (normal), ámbar (por revisar), violeta (día sin turno);
-  punto azul si hubo extra y rojo si hubo extra extra. Tocar una celda abre "Corregir el día". Un interruptor Tabla / Tarjetas permite volver a
+  (lunes a domingo), más el Total por persona y una fila Equipo; son dos tablas seguidas (registrada y con encuadre, ver arriba). En cada celda de la
+  primera: el horario (`+1` si salió de madrugada, `×2` si hubo dos tramos) y las horas dentro y fuera del turno; fondo verde, ámbar (por revisar), violeta (día sin turno). Tocar una celda abre "Corregir el día". Un interruptor Tabla / Tarjetas permite volver a
   las tarjetas por persona (se recuerda). El PDF semanal empieza con esta tabla en una hoja horizontal; el Excel tiene una hoja "Semana" igual.
 - Resumen semanal por persona: horas normales, extra tras turno, extra extra, extra de día sin turno, total y días asistidos.
 - **Extra y "extra extra" (decisión del responsable):** el turno de referencia es de 9:00 a.m. a 5:00 p.m., de lunes a domingo

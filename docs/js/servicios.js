@@ -44,13 +44,17 @@ export function jornadaViva(st, empId) {
   return { fecha: a.fecha, base: 0 };
 }
 
+/** ¿Ese día se encuadran las horas al turno? Rige la regla general (Ajustes, encendida de fábrica: el sistema lo hace solo para todas las
+ *  personas); un día puede invertirse con el bloque «Encuadre al turno» de la pantalla del día. */
+export const encuadreDelDia = (st, empId, f) => ((st.ajustes && st.ajustes.encuadreAuto) !== false) !== (st.encuadres || []).includes(`${empId}|${f}`);
+
 export function resumenDia(st, empId, f, tramos = null) {
   const a = ahora();
   tramos = tramos || tramosDelDia(st, empId, f);
   // Un tramo abierto cuenta hasta "ahora" solo si es hoy (o si entró ayer y sigue dentro de madrugada); en un día pasado no suma hasta que se cierre.
   const ayer = f === sumarDias(a.fecha, -1);
   const pares = tramos.map(t => [t.entrada, t.salida != null ? t.salida : (f === a.fecha ? a.min : ayer && a.min + MIN_DIA - t.entrada <= MAX_TRAMO ? a.min + MIN_DIA : t.entrada)]);
-  return calcularDia(pares, turnosCalculo(st, f), (st.encuadres || []).includes(`${empId}|${f}`));
+  return calcularDia(pares, turnosCalculo(st, f), encuadreDelDia(st, empId, f));
 }
 
 export function resumenSemana(st, lunes) {
@@ -78,12 +82,19 @@ export function tablaSemana(st, lunes) {
       equipoDias[i] += d.resumen.total;
       const tr = d.tramos;
       if (!tr.length) return { fecha: d.fecha, hubo: false };
-      return { fecha: d.fecha, hubo: true, e: tr[0].entrada, s: tr[tr.length - 1].salida, n: tr.length, total: d.resumen.total,
-        porRevisar: d.resumen.porRevisar, sinTurno: d.sinTurno, encuadrado: d.resumen.encuadrado, extra: d.resumen.extraTurno > 0, extraExtra: d.resumen.extraExtra > 0 };
+      const r = d.resumen, g = r.registro;
+      return { fecha: d.fecha, hubo: true, e: tr[0].entrada, s: tr[tr.length - 1].salida, n: tr.length, total: r.total,
+        porRevisar: r.porRevisar, sinTurno: d.sinTurno, encuadrado: r.encuadrado, extra: r.extraTurno > 0, extraExtra: r.extraExtra > 0,
+        // lo registrado: dentro del turno y fuera del turno (después de su fin, con lo de madrugada aparte)
+        dentro: g.normales, fuera: g.extraTurno + g.extraExtra, fueraMadrugada: g.extraExtra, sinTurnoMin: r.extraSinTurno,
+        // con encuadre (lo que rige): normales, extra, extra extra y lo que se pasó al turno
+        normales: r.normales, extraMin: r.extraTurno, extraExtraMin: r.extraExtra, movidas: r.movidas };
     });
-    return { emp: f.emp, total: f.total, porRevisar: f.porRevisar, dias };
+    const suma = c => dias.reduce((s, d) => s + (d.hubo ? d[c] || 0 : 0), 0);
+    return { emp: f.emp, total: f.total, porRevisar: f.porRevisar, dias, dentro: suma('dentro'), fuera: suma('fuera'), normales: suma('normales'),
+      extraMin: suma('extraMin'), extraExtraMin: suma('extraExtraMin'), movidas: suma('movidas'), sinTurnoMin: suma('sinTurnoMin') };
   });
-  return { filas, equipoDias, total: filas.reduce((s, f) => s + f.total, 0) };
+  return { filas, equipoDias, total: filas.reduce((s, f) => s + f.total, 0), movidas: filas.reduce((s, f) => s + f.movidas, 0), auto: (st.ajustes && st.ajustes.encuadreAuto) !== false };
 }
 /** Horario de un día de la tabla: '09:00–16:00'; una salida de madrugada lleva +1 ('09:00–01:00+1'); sin salida: 'sin salida'. */
 export const horarioTxt = (d, sep = '–') => `${deMin(d.e)}${sep}${d.s == null ? 'sin salida' : deMin(d.s) + (d.s >= MIN_DIA ? '+1' : '')}`;

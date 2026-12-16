@@ -82,18 +82,22 @@ export function excelHorasSemana(st, lunes) {
         ultimo ? horas(r.total, r.porRevisar ? ESTILO.revisar : ESTILO.celda) : c(''), ultimo ? decimales(r.total) : c(''), c(obs)]);
     });
   }
-  // Hoja "Semana": una fila por persona y una columna por día; en cada celda el horario y debajo las horas del día.
+  // Hojas "Registrado" y "Con encuadre": una fila por persona y una columna por día.
   const t = S.tablaSemana(st, lunes), DIAS_C = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   const WRAP = { alignment: { wrapText: true, horizontal: 'center', vertical: 'center' } };
-  const celdaDia = d => !d.hubo ? c('', ESTILO.gris)
-    : c(`${S.horarioTxt(d)}\n${hTxt(d.total)}${d.porRevisar ? '*' : ''}${d.n > 1 ? ` (${d.n} tramos)` : ''}${d.extraExtra ? ' · extra extra' : d.extra ? ' · extra' : ''}${d.encuadrado ? ' · encuadrado' : ''}`,
-      { ...(d.sinTurno ? { fill: { fgColor: { rgb: 'EDE3FF' } } } : d.porRevisar ? ESTILO.revisar : {}), ...WRAP, border: ESTILO.celda.border });
-  const semana = [...encabezadoHoja(st, 'Asistencia de la semana', sub),
+  const estiloDia = d => ({ ...(d.sinTurno ? { fill: { fgColor: { rgb: 'EDE3FF' } } } : d.porRevisar ? ESTILO.revisar : {}), ...WRAP, border: ESTILO.celda.border });
+  const registrado = d => !d.hubo ? c('', ESTILO.gris)
+    : c(`${S.horarioTxt(d)}\n${d.sinTurno ? `${hTxt(d.sinTurnoMin)} sin turno` : `${hTxt(d.dentro)} dentro${d.fuera ? `\n${hTxt(d.fuera)} fuera` : ''}`}${d.n > 1 ? `\n(${d.n} tramos)` : ''}${d.porRevisar ? ' *' : ''}`, estiloDia(d));
+  const conEncuadre = d => !d.hubo ? c('', ESTILO.gris)
+    : c(d.sinTurno ? `${hTxt(d.sinTurnoMin)}\nsin turno` : `${hTxt(d.normales)}${d.extraMin ? `\n+${hTxt(d.extraMin)} extra` : ''}${d.extraExtraMin ? `\n+${hTxt(d.extraExtraMin)} extra extra` : ''}${d.movidas ? `\npasó ${hTxt(d.movidas)} al turno` : ''}${d.porRevisar ? ' *' : ''}`, estiloDia(d));
+  const hojaSemana = (titulo, celdaDia, pie) => [...encabezadoHoja(st, titulo, sub),
     enc(['Persona', ...DIAS_C.map((n, i) => `${n} ${fechaCorta(sumarDias(lunes, i))}`), 'Total (h:mm)']),
     ...t.filas.map(f => [c(f.emp.nombre), ...f.dias.map(celdaDia), horas(f.total, f.porRevisar ? ESTILO.revisar : ESTILO.total)]),
     [c('Equipo', ESTILO.total), ...t.equipoDias.map(m => horas(m, ESTILO.total)), horas(t.total, ESTILO.total)],
-    [], [c('Arriba de cada día: primera entrada y última salida (+1 = de madrugada); abajo, las horas del día. * = minutos por revisar. Las horas extra solo cuentan si se cumplió el turno.', ESTILO.sub)]];
-  const wb = libro([['Semana', hoja(semana, [22, 17, 17, 17, 17, 17, 17, 17, 14])], ['Resumen', hoja(resumen, [26, 14, 16, 16, 22, 18, 14, 18])], ['Detalle', hoja(det, [24, 12, 12, 9, 17, 11, 15, 13, 17, 16, 14, 26], { congelar: 1, filtro: `A1:L${det.length}` })]], 'Resumen semanal de horas');
+    [], [c(pie, ESTILO.sub)]];
+  const hojaReg = hojaSemana('1. Horas registradas', registrado, 'Arriba: primera entrada y última salida (+1 = de madrugada). Abajo: horas dentro del turno y fuera del turno (después de su fin), tal como se marcaron. * = minutos por revisar.');
+  const hojaEnc = hojaSemana('2. Con encuadre al turno', conEncuadre, t.auto ? `Encuadre automático: las horas de fuera del turno se pasan a completar las que faltaron dentro (de 14:00 a 19:00 con turno de 9:00 a 17:00 son 5 h normales). Solo lo que sobra es extra. ${t.movidas ? `Esta semana se pasaron ${hTxt(t.movidas)}.` : ''}` : 'El encuadre automático está apagado: las horas quedan como se registraron.');
+  const wb = libro([['Registrado', hoja(hojaReg, [22, 17, 17, 17, 17, 17, 17, 17, 14])], ['Con encuadre', hoja(hojaEnc, [22, 17, 17, 17, 17, 17, 17, 17, 14])], ['Resumen', hoja(resumen, [26, 14, 16, 16, 22, 18, 14, 18])], ['Detalle', hoja(det, [24, 12, 12, 9, 17, 11, 15, 13, 17, 16, 14, 26], { congelar: 1, filtro: `A1:L${det.length}` })]], 'Resumen semanal de horas');
   return { blob: wb, nombre: `horas-semana-${lunes}.xlsx` };
 }
 
