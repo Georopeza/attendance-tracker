@@ -374,7 +374,7 @@ test('guardar un día con salida de madrugada (21:00 a 01:00) y un error de tecl
   const st = nuevo('Ana'), ana = id(st, 'Ana'); reloj(10 * 60);
   const r = A.guardarSemana(st, [{ empId: ana, fecha: '2026-11-17', vino: true, entrada: '21:00', salida: '01:00' }]);
   assert.ok(r.ok); assert.equal(S.tramosDelDia(st, ana, '2026-11-17')[0].salida, 1500);
-  assert.deepEqual([S.resumenDia(st, ana, '2026-11-17').normales, S.resumenDia(st, ana, '2026-11-17').extraExtra], [240, 0]);   // 4 h en total no cumplen el turno: todo es normal
+  assert.equal(S.resumenDia(st, ana, '2026-11-17').extraExtra, 60);   // sin encuadre, la hora de madrugada es extra extra
   const mal = A.guardarSemana(st, [{ empId: ana, fecha: '2026-11-18', vino: true, entrada: '16:00', salida: '09:00' }]);
   assert.match(mal.errores[`${ana}|2026-11-18`], /anterior a la entrada/);
   assert.match(A.corregirDia(st, ana, '2026-11-17', { tramos: [{ id: S.tramosDelDia(st, ana, '2026-11-17')[0].id, salida: 1260 + 19 * 60 }] }).error, /18 horas/);
@@ -384,4 +384,28 @@ test('el resumen semanal y el cierre incluyen la extra extra', () => {
   st.tramos.push({ id: 900, empId: ana, fecha: '2026-11-17', entrada: 9 * 60, salida: 25 * 60 });
   const f = S.resumenSemana(st, '2026-11-16').filas[0];
   assert.equal(f.extraExtra, 60); assert.equal(S.filasParaCierre(st, '2026-11-16')[0].extraExtra, 60);
+});
+
+test('encuadre al turno: opcional por día, se puede quitar, y en una semana entregada pide motivo', () => {
+  const st = nuevo('Ana'), ana = id(st, 'Ana'); reloj(10 * 60);
+  const F = '2026-11-17';                                                              // martes; turno de fábrica 9:00 a 16:00 (7 h)
+  st.tramos.push({ id: 901, empId: ana, fecha: F, entrada: 14 * 60, salida: 19 * 60 });   // 14:00 a 19:00
+  let r = S.resumenDia(st, ana, F);
+  assert.deepEqual([r.normales, r.extraTurno, r.encuadrable, r.encuadrado], [2 * 60, 3 * 60, true, false]);   // sin encuadre: como se registró
+  assert.ok(A.encuadrarDia(st, ana, F, true).ok);
+  r = S.resumenDia(st, ana, F);
+  assert.deepEqual([r.normales, r.extraTurno, r.total, r.encuadrado, r.movidas], [5 * 60, 0, 5 * 60, true, 3 * 60]);
+  assert.deepEqual([r.registro.normales, r.registro.extraTurno], [2 * 60, 3 * 60]);          // lo registrado sigue a la vista
+  assert.equal(S.resumenSemana(st, '2026-11-16').filas[0].extraTurno, 0);
+  assert.ok(A.encuadrarDia(st, ana, F, false).ok);                                         // se puede quitar
+  assert.equal(S.resumenDia(st, ana, F).extraTurno, 3 * 60);
+  // un día sin horas fuera del turno no se puede encuadrar
+  st.tramos.push({ id: 902, empId: ana, fecha: '2026-11-18', entrada: 9 * 60, salida: 16 * 60 });
+  assert.match(A.encuadrarDia(st, ana, '2026-11-18', true).error, /no hay horas fuera del turno/i);
+  // semana entregada: pide motivo
+  A.cerrarSemana(st, '2026-11-16');
+  assert.match(A.encuadrarDia(st, ana, F, true).error, /motivo/);
+  assert.ok(A.encuadrarDia(st, ana, F, true, 'la persona lo pidió').ok);
+  assert.equal(st.correcciones.at(-1).motivo, 'la persona lo pidió');
+  assert.equal(S.diferenciasContraCierre(st, '2026-11-16').length, 0);                    // el encuadre no cambia el total del día
 });

@@ -47,8 +47,10 @@ Si algo cambia, se actualiza aquí primero.
   ("de 7 h extra, 5 h fueron en sábado").
 - **Redondeo sobre el total del día**: fracción de 0–15 min baja a la hora, 45–59 sube, 16–44 queda
   **exacto y marcado "por revisar"** para que la coordinación decida (ajuste manual con motivo en bitácora).
-- **Las horas extra solo existen si se cumplió el turno (decisión del responsable):** lo trabajado fuera del turno (después de su fin)
-  primero **completa las horas que faltaron dentro del turno**, como si se corriera el horario: con turno de 9:00 a 17:00, quien trabaja
+- **Encuadre al turno, opcional y por día (decisión del responsable):** las horas extra solo existen si se cumplió el turno. Primero se ven
+  las **horas registradas** tal cual; si la persona lo pide, el responsable aplica el **encuadre** de ese día (pantalla del día, bloque
+  «Encuadre al turno», con la comparación Registrado / Con encuadre; se puede quitar; en semanas entregadas pide motivo; se guarda en `st.encuadres`).
+  Con encuadre, lo trabajado fuera del turno (después de su fin) **completa las horas que faltaron dentro del turno**, como si se corriera el horario: con turno de 9:00 a 17:00, quien trabaja
   de 14:00 a 19:00 tiene 5 h normales y ninguna extra; de 16:00 a 20:00, 4 h normales. Solo lo que sobra después de cumplir el turno
   es extra (hasta las 12 a.m.) o extra extra (después de las 12 a.m.); lo que sobra son las últimas horas del día. Lo trabajado **antes**
   del inicio del turno sigue sin contar. Se calcula en `calcularDia` (`horas.js`).

@@ -4,7 +4,7 @@ import { aMin, salidaMin, MAX_TRAMO } from './horas.js';
 import { ahora, diaSemana, lunesDe, sumarDias, zonaValida } from './fechas.js';
 import { nuevoId, conPorDefecto } from './store.js';
 import {
-  empleadosActivos, tramosDelDia, jornadaViva, horarioDelDia, franjasVigentes, filasParaCierre, ultimoCierre, cierresDe,
+  empleadosActivos, resumenDia, tramosDelDia, jornadaViva, horarioDelDia, franjasVigentes, filasParaCierre, ultimoCierre, cierresDe,
 } from './servicios.js';
 
 const err = error => ({ error });
@@ -228,6 +228,20 @@ export function corregirDia(st, empId, fecha, cambios) {
   st.tramos = st.tramos.filter(t => !(t.empId === empId && t.fecha === fecha));
   st.tramos.push(...candidatos.map(({ esNuevo, ...t }) => t));
   if (cerrada) st.correcciones.push({ fecha, empId, motivo, cuando: ahora().fecha });
+  return ok();
+}
+
+/** Encuadre de un día: pasa las horas trabajadas fuera del turno a completar las del turno (o lo quita). En una semana ya entregada pide motivo. */
+export function encuadrarDia(st, empId, fecha, aplicar, motivo = '') {
+  const semana = lunesDe(fecha), cerrada = !!ultimoCierre(st, semana);
+  if (cerrada && !motivo.trim()) return err('Esta semana ya fue entregada: escribe el motivo del cambio.');
+  const clave = `${empId}|${fecha}`;
+  st.encuadres = (st.encuadres || []).filter(k => k !== clave);
+  if (aplicar) {
+    if (!resumenDia(st, empId, fecha).encuadrable) return err('Ese día no hay horas fuera del turno que se puedan pasar al turno.');
+    st.encuadres.push(clave);
+  }
+  if (cerrada) st.correcciones.push({ fecha, empId, motivo: motivo.trim(), cuando: ahora().fecha });
   return ok();
 }
 

@@ -140,6 +140,23 @@ function vistaHoy({ st, ui }) {
 }
 
 // ================= CORREGIR UN DÍA =================
+/** Horas registradas y horas con encuadre, una al lado de la otra. El encuadre es opcional: la persona decide, día por día. */
+function bloqueEncuadre(r, empId, fecha, cerrada) {
+  if (!r.encuadrable && !r.encuadrado) return '';
+  const g = r.registro, fila = (n, a, b, c) => `<tr class="border-t border-slate-200"><th scope="row" class="py-1.5 pr-2 text-left font-medium">${n}</th><td class="py-1.5 text-right tabular-nums">${hTxt(a)}</td><td class="py-1.5 text-right font-semibold tabular-nums ${c}">${hTxt(b)}</td></tr>`;
+  const c = r.conEncuadre, ya = r.encuadrado, mov = r.posible;
+  return `<form data-f="encuadrar" data-emp="${empId}" data-fecha="${fecha}" data-v="${ya ? 0 : 1}" class="mb-4 space-y-3 rounded-2xl border border-teal-200 bg-teal-50 p-4" id="bloque-encuadre">
+    <h2 class="font-semibold text-teal-900">Encuadre al turno ${ya ? pildora('aplicado', 'bg-teal-700 text-white') : pildora('opcional', 'bg-white text-teal-800')}</h2>
+    <table class="w-full text-sm"><thead><tr class="text-xs text-slate-600"><th></th><th class="pb-1 text-right font-medium">Registrado</th><th class="pb-1 text-right font-medium">Con encuadre</th></tr></thead><tbody>
+      ${fila('Normales (dentro del turno)', g.normales, c.normales, 'text-teal-800')}
+      ${fila('Extra (después del turno)', g.extraTurno, c.extraTurno, 'text-blue-800')}
+      ${g.extraExtra ? fila('Extra extra (después de las 12 a.m.)', g.extraExtra, c.extraExtra, 'text-rose-800') : ''}</tbody></table>
+    <p class="text-sm text-teal-900">${ya ? `Se pasaron <b>${hTxt(mov)}</b> de las horas de fuera del turno para completar el turno. El total del día no cambia.`
+      : 'Si la persona lo pide, las horas trabajadas fuera del turno pueden pasarse a completar las que faltaron dentro (como si se corriera el horario). Si no, se dejan como se registraron.'}</p>
+    ${cerrada ? '<input name="motivo-encuadre" required placeholder="Motivo (obligatorio, la semana ya fue entregada)" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5">' : ''}
+    <button class="min-h-[48px] w-full rounded-xl ${ya ? 'border border-slate-300 bg-white' : 'bg-teal-700 text-white'} font-semibold">${ya ? 'Quitar el encuadre (dejar como se registró)' : 'Encuadrar al turno'}</button></form>`;
+}
+
 function vistaDia({ st, ui, p }) {
   const empId = Number(p[1]), fecha = p[2], emp = S.empleado(st, empId);
   if (!emp) return vacio('No se encontró a la persona.');
@@ -147,6 +164,7 @@ function vistaDia({ st, ui, p }) {
   return `${volver(ui.volver || '#/hoy', 'Volver')}${titulo(`Corregir a ${esc(emp.nombre)}`, `${fechaLarga(fecha)} · total actual ${hTxt(r.total)}`)}
     ${cerrada ? '<p class="mb-3 rounded-xl bg-blue-100 px-4 py-3 text-sm text-blue-900">Esta semana ya fue entregada. El cambio se mostrará como diferencia contra lo entregado y pide un motivo.</p>' : ''}
     ${ui.errorDia ? `<p class="mb-3 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">${esc(ui.errorDia)}</p>` : ''}
+    ${bloqueEncuadre(r, empId, fecha, cerrada)}
     <form data-f="corregir-dia" data-emp="${empId}" data-fecha="${fecha}" class="space-y-3">
       ${tramos.map(t => `<div class="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
         <div class="flex items-center gap-2"><input type="time" name="entrada-${t.id}" value="${deMin(t.entrada)}" required aria-label="Entrada" class="w-full rounded-lg border border-slate-300 px-2 py-2.5"><span class="text-slate-500">a</span>
@@ -172,7 +190,7 @@ function tablaSemanaHtml(st, lunes) {
     if (!d.hubo) return `<td class="no"><a class="cel flex items-center justify-center" href="#/dia/${emp.id}/${d.fecha}" aria-label="Agregar horas de ${esc(emp.nombre)}">–</a></td>`;
     const cl = d.sinTurno ? 'sin' : d.porRevisar ? 'rev' : 'ok';
     const hor = `<span>${deMin(d.e)}</span><span>${d.s == null ? 'sin salida' : deMin(d.s) + (d.s >= 1440 ? '<sup>+1</sup>' : '')}</span>`;
-    const pts = `${d.extra ? '<i class="pt pt-az" title="hubo extra"></i>' : ''}${d.extraExtra ? '<i class="pt pt-rs" title="hubo extra extra"></i>' : ''}${d.n > 1 ? `<span class="tr">×${d.n}</span>` : ''}`;
+    const pts = `${d.extra ? '<i class="pt pt-az" title="hubo extra"></i>' : ''}${d.extraExtra ? '<i class="pt pt-rs" title="hubo extra extra"></i>' : ''}${d.n > 1 ? `<span class="tr">×${d.n}</span>` : ''}${d.encuadrado ? '<span class="tr" title="horas encuadradas al turno">enc.</span>' : ''}`;
     return `<td class="${cl}"><a class="cel" href="#/dia/${emp.id}/${d.fecha}" aria-label="${esc(emp.nombre)}, ${S.horarioTxt(d)}, ${hTxt(d.total)}"><div class="hor">${hor}</div><small class="dur">${corto(hTxt(d.total))}${d.porRevisar ? '*' : ''}</small><div class="pts">${pts}</div></a></td>`;
   };
   const cab = t.filas.length ? Array.from({ length: 7 }, (_, i) => { const f = sumarDias(lunes, i); return `<th scope="col">${DIAS_TABLA[i]}<small>${fechaCorta(f)}</small></th>`; }).join('') : '';
@@ -182,7 +200,7 @@ function tablaSemanaHtml(st, lunes) {
       <td class="tot">${corto(hTxt(f.total))}${f.porRevisar ? `<small class="block text-[9px] font-semibold text-amber-700">por revisar</small>` : ''}</td></tr>`).join('')}</tbody>
     <tfoot><tr><th class="nom !bg-slate-900" scope="row">Equipo</th>${t.equipoDias.map(m => `<td>${m ? corto(hTxt(m)) : '–'}</td>`).join('')}<td class="tot !bg-slate-900 !text-white">${corto(hTxt(t.total))}</td></tr></tfoot></table></div>
     <p class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600"><span><i class="pt pt-az inline-block h-2 w-2 rounded-full bg-blue-600 align-middle"></i> hubo extra</span><span><i class="inline-block h-2 w-2 rounded-full bg-rose-700 align-middle"></i> hubo extra extra</span>
-      <span class="rounded bg-amber-100 px-1.5 text-amber-800">por revisar *</span><span class="rounded bg-violet-100 px-1.5 text-violet-800">día sin turno</span><span>×2 = dos tramos · +1 = salió de madrugada</span></p>
+      <span class="rounded bg-amber-100 px-1.5 text-amber-800">por revisar *</span><span class="rounded bg-violet-100 px-1.5 text-violet-800">día sin turno</span><span>×2 = dos tramos · +1 = salió de madrugada · enc. = horas encuadradas al turno</span></p>
     <p class="mt-1 text-xs text-slate-500">Toca un día para verlo o corregirlo. Arriba la entrada y la salida; abajo, las horas del día.</p>`;
 }
 const conmutadorVista = v => `<div class="mb-3 grid grid-cols-2 rounded-xl border border-slate-200 bg-white p-1 text-sm font-medium" role="tablist" aria-label="Forma de ver la semana">
@@ -231,7 +249,7 @@ function vistaDesglose({ st, ui, p }) {
         ${hubo ? `<b class="text-xl tabular-nums">${hTxt(r.total)}</b>` : '<span class="text-sm">No asistió</span>'}</div>
       ${hubo ? `<p class="mt-1 text-sm text-slate-600">${d.tramos.map(t => `${deMin(t.entrada)} a ${t.salida != null ? deMinSalida(t.salida) : 'sin salida'}`).join(' · ')}</p>
         <p class="mt-1 text-sm">${d.sinTurno ? `<span class="text-violet-700">Extra sin turno ${hTxt(r.extraSinTurno)}</span>` : `<span class="text-teal-700">Normales ${hTxt(r.normales)}</span>${r.extraTurno ? ` · <span class="text-blue-700">Extra ${hTxt(r.extraTurno)}</span>` : ''}${r.extraExtra ? ` · <span class="text-rose-700">Extra extra ${hTxt(r.extraExtra)}</span>` : ''}`}
-          ${r.porRevisar ? pildora('por revisar', 'bg-amber-100 text-amber-800') : ''}</p>` : ''}
+          ${r.porRevisar ? pildora('por revisar', 'bg-amber-100 text-amber-800') : ''}${r.encuadrado ? pildora('encuadrado', 'bg-teal-100 text-teal-800') : ''}</p>` : ''}
       <a href="#/dia/${empId}/${d.fecha}" class="mt-2 inline-flex min-h-[44px] items-center text-sm font-medium text-blue-700 underline">${hubo ? 'Corregir' : 'Agregar horas'}</a></div>`;
   }).join('');
   return `${volver('#/semana', 'Resumen semanal')}${titulo(esc(emp.nombre), `Semana ${rangoSemana(lunes)}`)}<div class="grid items-start gap-3 md:grid-cols-2">${filas}</div>
@@ -630,6 +648,11 @@ export const formularios = {
     if (r.error) { ui.erroresDia = r.errores || {}; ui.valoresDia = filas; toast(r.motivoRequerido ? r.error : 'Revisa las horas marcadas en rojo.', 'error'); return false; }
     ui.erroresDia = {}; ui.valoresDia = null;
     toast(r.cambios ? `Día guardado (${r.cambios} cambios).` : 'No había cambios que guardar.'); return true;
+  },
+  encuadrar: ({ st, form }) => {
+    const r = A.encuadrarDia(st, Number(form.dataset.emp), form.dataset.fecha, form.dataset.v === '1', new FormData(form).get('motivo-encuadre') || '');
+    if (r.error) { toast(r.error, 'error'); return false; }
+    toast(form.dataset.v === '1' ? 'Horas encuadradas al turno.' : 'Encuadre quitado: quedó como se registró.'); return true;
   },
   'corregir-dia': ({ st, ui, form }) => {
     const empId = Number(form.dataset.emp), fecha = form.dataset.fecha, f = new FormData(form);

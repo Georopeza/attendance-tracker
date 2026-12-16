@@ -38,6 +38,7 @@ export function estadoInicial() {
     tramos: [],           // { id, empId, fecha, entrada, salida|null }  (minutos)
     avisos: {},           // 'fecha|empId' -> 0..3
     cierres: [],          // { semana, version, fecha, filas:[{empId, nombre, dias, normales, extra, sinTurno, total}] }
+    encuadres: [],        // 'empId|fecha' de los días en que se encuadraron las horas de fuera del turno al turno
     correcciones: [],     // { fecha, empId, motivo, cuando }  cambios hechos en semanas ya cerradas
     ultimaCopia: null,    // fecha de la última copia de seguridad
     // organizacion y descripcion: salen en la app y el PDF. zona: '' = la del teléfono. bienvenida: ya se mostró el primer paso.

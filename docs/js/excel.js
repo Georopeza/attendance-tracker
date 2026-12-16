@@ -86,7 +86,7 @@ export function excelHorasSemana(st, lunes) {
   const t = S.tablaSemana(st, lunes), DIAS_C = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   const WRAP = { alignment: { wrapText: true, horizontal: 'center', vertical: 'center' } };
   const celdaDia = d => !d.hubo ? c('', ESTILO.gris)
-    : c(`${S.horarioTxt(d)}\n${hTxt(d.total)}${d.porRevisar ? '*' : ''}${d.n > 1 ? ` (${d.n} tramos)` : ''}${d.extraExtra ? ' · extra extra' : d.extra ? ' · extra' : ''}`,
+    : c(`${S.horarioTxt(d)}\n${hTxt(d.total)}${d.porRevisar ? '*' : ''}${d.n > 1 ? ` (${d.n} tramos)` : ''}${d.extraExtra ? ' · extra extra' : d.extra ? ' · extra' : ''}${d.encuadrado ? ' · encuadrado' : ''}`,
       { ...(d.sinTurno ? { fill: { fgColor: { rgb: 'EDE3FF' } } } : d.porRevisar ? ESTILO.revisar : {}), ...WRAP, border: ESTILO.celda.border });
   const semana = [...encabezadoHoja(st, 'Asistencia de la semana', sub),
     enc(['Persona', ...DIAS_C.map((n, i) => `${n} ${fechaCorta(sumarDias(lunes, i))}`), 'Total (h:mm)']),

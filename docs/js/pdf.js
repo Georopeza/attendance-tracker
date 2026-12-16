@@ -7,8 +7,8 @@ const AZUL = [31, 58, 95], GRIS = [102, 112, 133], SUAVE = [238, 241, 246], VIOL
 const TEAL = [15, 118, 110], AZ = [36, 87, 214], VIOLETA = [116, 50, 224], ROSA = [190, 18, 60];
 
 const NOTAS = [
-  'Las horas normales son las trabajadas dentro del turno. Las extra son las posteriores al fin del turno, pero solo cuentan si se cumplió el turno.',
-  'Lo trabajado fuera del turno primero completa las horas que faltaron dentro (se desplaza el horario): de 14:00 a 19:00 con turno de 9:00 a 17:00 son 5 h normales.',
+  'Las horas normales son las trabajadas dentro del turno. Las extra son las posteriores al fin del turno.',
+  'Encuadre (opcional, día por día): si la persona lo pide, lo trabajado fuera del turno completa las horas que faltaron dentro, como si se corriera el horario (de 14:00 a 19:00 con turno de 9:00 a 17:00 son 5 h normales). Los días encuadrados se listan abajo con las horas registradas y las encuadradas; el total del día no cambia.',
   'Las extra extra son las horas trabajadas después de las 12 a.m. (de madrugada); cuentan para el día en que se entró.',
   'Lo trabajado antes del inicio del turno no se cuenta.',
   'En los días sin turno todas las horas se cuentan como extra.',
@@ -25,7 +25,7 @@ function hojaTabla(doc, st, lunes) {
   doc.setFont('helvetica', 'bold').setFontSize(16).setTextColor(...AZUL).text('Asistencia de la semana', M, 17);
   doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...GRIS).text(`Semana del ${fechaCompleta(lunes)} al ${fechaCompleta(domingo)}${turnoTxt}`, M, 22);
   const abre = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-  const textoDia = d => !d.hubo ? '-' : `${S.horarioTxt(d, '-')}\n${hTxt(d.total)}${d.porRevisar ? '*' : ''}${d.n > 1 ? `  (${d.n} tramos)` : ''}`;
+  const textoDia = d => !d.hubo ? '-' : `${S.horarioTxt(d, '-')}\n${hTxt(d.total)}${d.porRevisar ? '*' : ''}${d.n > 1 ? `  (${d.n} tramos)` : ''}${d.encuadrado ? '  enc.' : ''}`;
   const ancho = (W - 2 * M - 34 - 24) / 7, estilos = { 0: { cellWidth: 34, fontStyle: 'bold', halign: 'left' }, 8: { cellWidth: 24, halign: 'center', fontStyle: 'bold' } };
   for (let i = 1; i <= 7; i++) estilos[i] = { cellWidth: ancho, halign: 'center' };
   doc.autoTable({
@@ -53,7 +53,7 @@ function hojaTabla(doc, st, lunes) {
   });
   const y = doc.lastAutoTable.finalY + 6;
   doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...GRIS);
-  doc.text(doc.splitTextToSize('En cada día: arriba la primera entrada y la última salida (+1 = salió de madrugada, del día siguiente); abajo las horas del día. Punto azul: hubo horas extra. Punto rojo: hubo horas extra extra (después de las 12 a.m.). Fondo ámbar: minutos por revisar (*). Fondo violeta: día sin turno. Las horas extra solo cuentan si se cumplió el turno: lo trabajado fuera del turno primero completa las horas que faltaron dentro.', W - 2 * M), M, y);
+  doc.text(doc.splitTextToSize('En cada día: arriba la primera entrada y la última salida (+1 = salió de madrugada, del día siguiente); abajo las horas del día. Punto azul: hubo horas extra. Punto rojo: hubo horas extra extra (después de las 12 a.m.). Fondo ámbar: minutos por revisar (*). Fondo violeta: día sin turno. enc. = horas encuadradas al turno (ver el detalle en la hoja siguiente): lo trabajado fuera del turno se pasó a completar las horas que faltaron dentro.', W - 2 * M), M, y);
 }
 
 export function generarPdf(st, lunes) {
@@ -87,9 +87,29 @@ export function generarPdf(st, lunes) {
   let y = doc.lastAutoTable.finalY + 8;
   doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...GRIS).text('Criterios', M, y);
   doc.setFont('helvetica', 'normal');
-  for (const n of NOTAS) { y += 4; doc.text(doc.splitTextToSize('• ' + n, ANCHO), M, y); if (n.length > 120) y += 3.5; }
+  for (const n of NOTAS) { y += 4; const ls = doc.splitTextToSize('• ' + n, ANCHO); doc.text(ls, M, y); y += (ls.length - 1) * 3.5; }
 
+  const encuadres = filas.flatMap(f => S.desgloseSemana(st, f.emp.id, lunes).filter(d => d.resumen.encuadrado).map(d => ({ f, d })));
+  if (encuadres.length) {
+    y += 8;
+    doc.setFont('helvetica', 'bold').setFontSize(14).setTextColor(...AZUL).text('Encuadre de horas', M, y);
+    doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...GRIS).text('Primero las horas tal como se registraron; después, las horas encuadradas al turno a pedido de la persona.', M, y + 4.5);
+    doc.autoTable({
+      startY: y + 7, margin: { left: M, right: M }, theme: 'grid',
+      head: [['', '', '', 'Registrado', '', '', 'Con encuadre', '', '', ''], ['Persona', 'Día', 'Horario', 'Normales', 'Extra', 'Extra extra', 'Normales', 'Extra', 'Extra extra', 'Pasadas al turno']],
+      body: encuadres.map(({ f, d }) => { const g = d.resumen.registro, c = d.resumen.conEncuadre;
+        return [f.emp.nombre, DIAS_LARGOS[diaSemana(d.fecha)] + ' ' + fechaCorta(d.fecha), d.tramos.map(t => `${deMin(t.entrada)} a ${t.salida != null ? deMinSalida(t.salida) : 's/s'}`).join('\n'),
+          hTxt(g.normales), hTxt(g.extraTurno), hTxt(g.extraExtra), hTxt(c.normales), hTxt(c.extraTurno), hTxt(c.extraExtra), hTxt(d.resumen.posible)]; }),
+      styles: { fontSize: 7.5, cellPadding: 1.6, lineColor: [201, 209, 220], lineWidth: 0.2, halign: 'right' },
+      headStyles: { fillColor: AZUL, textColor: 255, halign: 'center' },
+      columnStyles: { 0: { halign: 'left' }, 1: { halign: 'left' }, 2: { halign: 'left' } },
+      didParseCell: h => { if (h.section === 'head' && h.row.index === 0) { h.cell.styles.fillColor = h.column.index >= 6 && h.column.index <= 8 ? TEAL : h.column.index >= 3 && h.column.index <= 5 ? GRIS : AZUL; }
+        if (h.section === 'body' && h.column.index >= 6 && h.column.index <= 8) h.cell.styles.fillColor = [236, 253, 247]; },
+    });
+    y = doc.lastAutoTable.finalY;
+  }
   y += 10;
+  if (y > ALTO - 60) { doc.addPage(); y = 18; }
   doc.setFont('helvetica', 'bold').setFontSize(14).setTextColor(...AZUL).text('Detalle por persona', M, y);
   y += 4;
   for (const f of filas) {

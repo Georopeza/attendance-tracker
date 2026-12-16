@@ -50,7 +50,7 @@ export function resumenDia(st, empId, f, tramos = null) {
   // Un tramo abierto cuenta hasta "ahora" solo si es hoy (o si entró ayer y sigue dentro de madrugada); en un día pasado no suma hasta que se cierre.
   const ayer = f === sumarDias(a.fecha, -1);
   const pares = tramos.map(t => [t.entrada, t.salida != null ? t.salida : (f === a.fecha ? a.min : ayer && a.min + MIN_DIA - t.entrada <= MAX_TRAMO ? a.min + MIN_DIA : t.entrada)]);
-  return calcularDia(pares, turnosCalculo(st, f));
+  return calcularDia(pares, turnosCalculo(st, f), (st.encuadres || []).includes(`${empId}|${f}`));
 }
 
 export function resumenSemana(st, lunes) {
@@ -79,7 +79,7 @@ export function tablaSemana(st, lunes) {
       const tr = d.tramos;
       if (!tr.length) return { fecha: d.fecha, hubo: false };
       return { fecha: d.fecha, hubo: true, e: tr[0].entrada, s: tr[tr.length - 1].salida, n: tr.length, total: d.resumen.total,
-        porRevisar: d.resumen.porRevisar, sinTurno: d.sinTurno, extra: d.resumen.extraTurno > 0, extraExtra: d.resumen.extraExtra > 0 };
+        porRevisar: d.resumen.porRevisar, sinTurno: d.sinTurno, encuadrado: d.resumen.encuadrado, extra: d.resumen.extraTurno > 0, extraExtra: d.resumen.extraExtra > 0 };
     });
     return { emp: f.emp, total: f.total, porRevisar: f.porRevisar, dias };
   });

@@ -2,7 +2,7 @@
 // Todo en minutos desde la medianoche (hora local de la persona que usa la app).
 //
 //  - Dentro de un turno: normales.            - Después del fin del último turno y hasta las 12 a.m.: extra, pero solo si se
-//    cumplió el turno: lo trabajado fuera del turno primero completa las horas que faltaron dentro (se "desplaza").
+//    cumplió el turno: si la persona lo decide, lo trabajado fuera del turno completa las horas que faltaron dentro ("encuadre").
 //  - Después de las 12 a.m. (trabajo que pasa la medianoche): "extra extra". Una salida de madrugada se guarda como
 //    minutos desde la medianoche del día de la entrada (1:00 a.m. del día siguiente = 1500) y cuenta para el día en que entró.
 //  - Antes del inicio del primer turno: no cuenta.
@@ -22,7 +22,7 @@ export function redondear(total) {
 }
 
 /** tramos: [[entrada, salida], ...] en minutos. turnos: [{inicio, fin}] en minutos. */
-export function calcularDia(tramos, turnos) {
+export function calcularDia(tramos, turnos, encuadrar = false) {
   let dentro = 0, despues = 0, extraExtra = 0, extraSinTurno = 0, antesTurno = 0;
   const finUltimo = turnos.length ? Math.max(...turnos.map(t => t.fin)) : null;
   const inicioPrimero = turnos.length ? Math.min(...turnos.map(t => t.inicio)) : null;
@@ -34,22 +34,25 @@ export function calcularDia(tramos, turnos) {
     extraExtra += solape(entrada, salida, MIN_DIA, 2 * MIN_DIA);
     antesTurno += solape(entrada, salida, 0, inicioPrimero);
   }
-  // Las horas extra solo existen si se cumplió el turno: lo trabajado después del fin del turno llena primero lo que
-  // faltó dentro del turno (como si se corriera el horario: de 14:00 a 19:00 cuenta como 5 h normales), y solo
-  // lo que sobra es extra. Lo que sobra son las últimas horas del día: las de antes de las 12 a.m. se agotan primero.
-  let normales = dentro, extraTurno = despues;
+  // Lo registrado: dentro del turno = normales, después del fin = extra, de madrugada = extra extra.
+  const registro = { normales: dentro, extraTurno: despues, extraExtra };
+  // Encuadre (opcional, lo decide la persona día por día): las horas extra solo existen si se cumplió el turno, así que lo
+  // trabajado después del fin del turno puede llenar lo que faltó dentro, como si se corriera el horario (de 14:00 a 19:00
+  // cuenta como 5 h normales). Solo lo que sobra es extra; lo que sobra son las últimas horas del día: las de antes de las
+  // 12 a.m. se agotan primero. Sin encuadre se deja todo como se registró. El total del día no cambia.
+  let conEncuadre = { ...registro }, posible = 0;
   if (turnos.length) {
     const largo = turnos.reduce((s, t) => s + (t.fin - t.inicio), 0);
-    const falta = Math.max(0, largo - dentro);
-    const mueve = Math.min(falta, despues + extraExtra);
-    const deAntes = Math.min(mueve, despues);
-    normales = dentro + mueve;
-    extraTurno = despues - deAntes;
-    extraExtra -= mueve - deAntes;
+    posible = Math.min(Math.max(0, largo - dentro), despues + extraExtra);
+    const deAntes = Math.min(posible, despues);
+    conEncuadre = { normales: dentro + posible, extraTurno: despues - deAntes, extraExtra: extraExtra - (posible - deAntes) };
   }
+  const encuadrable = posible > 0, aplica = encuadrar && encuadrable, movidas = aplica ? posible : 0;
+  const { normales, extraTurno } = aplica ? conEncuadre : registro;
+  if (aplica) extraExtra = conEncuadre.extraExtra;
   const totalReal = normales + extraTurno + extraExtra + extraSinTurno;
   const [total, porRevisar] = redondear(totalReal);
-  return { normales, extraTurno, extraExtra, extraSinTurno, antesTurno, totalReal, total, porRevisar };
+  return { normales, extraTurno, extraExtra, extraSinTurno, antesTurno, totalReal, total, porRevisar, registro, movidas, encuadrable, encuadrado: aplica, posible, conEncuadre };
 }
 
 /** Duración en palabras, sin dos puntos: '7 h 38 min', '22 h', '45 min', '0 h'. */
