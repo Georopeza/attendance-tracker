@@ -8,7 +8,7 @@ import { fijarZona } from './fechas.js';
 
 const st = cargar();
 fijarZona(st.ajustes.zona);
-const ui = { modo: 'momento', fecha: null, semana: null, abiertos: new Set(), errores: {}, erroresDia: {}, valoresDia: null, verArchivados: false, vigencia: null, sugDia: null, errorDia: '' };
+const ui = { semanaVista: (() => { try { return localStorage.getItem('semanaVista') === 'tarjetas' ? 'tarjetas' : 'tabla'; } catch { return 'tabla'; } })(), modo: 'momento', fecha: null, semana: null, abiertos: new Set(), errores: {}, erroresDia: {}, valoresDia: null, verArchivados: false, vigencia: null, sugDia: null, errorDia: '' };
 const app = document.getElementById('app');
 const PESTAÑAS_BASE = [['hoy', 'Hoy', '#/hoy', 'M5 13l4 4L19 7'], ['semana', 'Semana', '#/semana', 'M4 6h16M4 12h16M4 18h10'], ['mas', 'Más', '#/mas', 'M5 12h.01M12 12h.01M19 12h.01']];
 const PESTAÑA_VISITAS = ['visitas', 'Visitas', '#/visitas', 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8'];

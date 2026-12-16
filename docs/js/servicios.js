@@ -1,5 +1,5 @@
 // Consultas sobre los datos (solo lectura). Reciben el estado `st`.
-import { calcularDia, aMin, MIN_DIA, MAX_TRAMO } from './horas.js';
+import { calcularDia, aMin, deMin, MIN_DIA, MAX_TRAMO } from './horas.js';
 import { ahora, diaSemana, lunesDe, sumarDias, ultimoDiaMes } from './fechas.js';
 
 export const empleadosActivos = st => st.empleados.filter(e => !e.archivado);
@@ -68,6 +68,25 @@ export function resumenSemana(st, lunes) {
   filas.forEach(f => { f.vs = f.total - promedio; });
   return { filas, promedio };
 }
+
+/** Tabla de la semana: una fila por persona y una columna por día (lunes a domingo). Cada día trae la primera entrada,
+ *  la última salida (null = sin salida), cuántos tramos hubo, el total redondeado y si hubo extra / extra extra. */
+export function tablaSemana(st, lunes) {
+  const equipoDias = Array(7).fill(0);
+  const filas = resumenSemana(st, lunes).filas.map(f => {
+    const dias = desgloseSemana(st, f.emp.id, lunes).map((d, i) => {
+      equipoDias[i] += d.resumen.total;
+      const tr = d.tramos;
+      if (!tr.length) return { fecha: d.fecha, hubo: false };
+      return { fecha: d.fecha, hubo: true, e: tr[0].entrada, s: tr[tr.length - 1].salida, n: tr.length, total: d.resumen.total,
+        porRevisar: d.resumen.porRevisar, sinTurno: d.sinTurno, extra: d.resumen.extraTurno > 0, extraExtra: d.resumen.extraExtra > 0 };
+    });
+    return { emp: f.emp, total: f.total, porRevisar: f.porRevisar, dias };
+  });
+  return { filas, equipoDias, total: filas.reduce((s, f) => s + f.total, 0) };
+}
+/** Horario de un día de la tabla: '09:00–16:00'; una salida de madrugada lleva +1 ('09:00–01:00+1'); sin salida: 'sin salida'. */
+export const horarioTxt = (d, sep = '–') => `${deMin(d.e)}${sep}${d.s == null ? 'sin salida' : deMin(d.s) + (d.s >= MIN_DIA ? '+1' : '')}`;
 
 /** Suma los días de `desde` a `hasta` (inclusive) de una persona. */
 function sumaDias(st, empId, desde, hasta) {

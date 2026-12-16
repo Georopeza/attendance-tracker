@@ -47,6 +47,7 @@ const esp = ms => new Promise(r => setTimeout(r, ms));
   await page.click('button:text-is("Guardar semana")'); await esp(400);
   ok(await toastTxt().then(t => /Semana guardada \(31 cambios\)/.test(t)), 'se guardó la semana (31 cambios)');
   await page.click('text=Resumen semanal'); await esp(300);
+  await page.click('[data-a="sem-vista"][data-v="tarjetas"]'); await esp(250);
   const equipo = async () => page.locator('div.bg-slate-900 b').first().textContent();
   ok(await equipo() === '215 h', `total del equipo de esa semana: 215 h (6 x 35 + 1 de extra + 4 del sábado) -> salió ${await equipo()}`);
   ok(await page.locator('article', { hasText: 'Luis Mora' }).locator('text=40 h').count() >= 1, 'Luis: 35 h + 1 h de extra + 4 h del sábado = 40 h');

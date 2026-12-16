@@ -12,7 +12,7 @@ test('Ana va y viene: la hora antes del turno no cuenta', () => {
 });
 test('Luis 7:38 queda exacto y por revisar', () => {
   const r = calcularDia([[m(9, 2), m(16, 40)]], GENERAL);
-  assert.equal(r.normales, m(6, 58)); assert.equal(r.extraTurno, 40);
+  assert.equal(r.normales, m(7)); assert.equal(r.extraTurno, 38);   // 2 de los 40 min de después completan lo que faltó dentro del turno
   assert.equal(r.totalReal, m(7, 38)); assert.equal(r.total, m(7, 38)); assert.equal(r.porRevisar, true);
 });
 test('Rosa 6:50 sube a 7:00', () => {
@@ -51,9 +51,30 @@ test('de 9:00 a 17:00 todo es normal; hasta las 24:00 es extra; después de las 
   assert.deepEqual([r.normales, r.extraTurno, r.extraExtra, r.total], [m(8), m(5), 0, m(13)]);
   r = calcularDia([[m(9), m(24) + 60]], DE_9_A_17);                     // salió a la 1:00 a.m. del día siguiente
   assert.deepEqual([r.normales, r.extraTurno, r.extraExtra, r.total], [m(8), m(7), m(1), m(16)]);
-  r = calcularDia([[m(21), m(24) + 90]], DE_9_A_17);                    // entró tarde y salió a la 1:30 a.m.
-  assert.deepEqual([r.normales, r.extraTurno, r.extraExtra, r.total], [0, m(3), m(1, 30), m(4, 30)]);
+  r = calcularDia([[m(21), m(24) + 90]], DE_9_A_17);                    // entró tarde: no cumplió el turno, todo es normal
+  assert.deepEqual([r.normales, r.extraTurno, r.extraExtra, r.total], [m(4, 30), 0, 0, m(4, 30)]);
   assert.equal(r.porRevisar, true);                                       // 4 h 30 min: entre 16 y 44, queda exacto
+});
+// ---- las horas extra solo existen si se cumplió el turno: lo de fuera lo llena (se "desplaza") ----
+test('entra a las 16:00 y sale a las 20:00: 4 h no completan las 8 h del turno, todo es normal', () => {
+  const r = calcularDia([[m(16), m(20)]], DE_9_A_17);
+  assert.deepEqual([r.normales, r.extraTurno, r.extraExtra, r.total], [m(4), 0, 0, m(4)]);
+});
+test('de 14:00 a 19:00 cuenta como 5 h normales; de 14:00 a 23:00, 8 h normales y 1 h extra', () => {
+  let r = calcularDia([[m(14), m(19)]], DE_9_A_17);
+  assert.deepEqual([r.normales, r.extraTurno], [m(5), 0]);
+  r = calcularDia([[m(14), m(23)]], DE_9_A_17);
+  assert.deepEqual([r.normales, r.extraTurno, r.total], [m(8), m(1), m(9)]);
+});
+test('lo que sobra del desplazamiento son las últimas horas: primero se agotan las de antes de las 12 a.m.', () => {
+  const r = calcularDia([[m(14), m(24) + 120]], DE_9_A_17);               // 12 h: 8 normales; sobran 4 = 2 extra + 2 extra extra
+  assert.deepEqual([r.normales, r.extraTurno, r.extraExtra], [m(8), m(2), m(2)]);
+  const q = calcularDia([[m(20), m(24) + 240]], DE_9_A_17);               // 8 h: todas normales aunque sean de noche
+  assert.deepEqual([q.normales, q.extraTurno, q.extraExtra], [m(8), 0, 0]);
+});
+test('el tiempo antes del inicio del turno sigue sin contar, y no completa el turno', () => {
+  const r = calcularDia([[m(7), m(11)]], DE_9_A_17);
+  assert.deepEqual([r.normales, r.antesTurno, r.total], [m(2), m(2), m(2)]);
 });
 test('un día sin turno con trabajo de madrugada: todo es extra de día sin turno', () => {
   const r = calcularDia([[m(22), m(24) + 60]], []);

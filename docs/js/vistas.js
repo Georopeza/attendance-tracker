@@ -164,6 +164,31 @@ const conmutador = actual => `<div class="mb-4 grid grid-cols-2 rounded-xl borde
   <a href="#/semana" role="tab" aria-selected="${actual === 'semana'}" class="flex min-h-[44px] items-center justify-center rounded-lg ${actual === 'semana' ? 'bg-blue-700 text-white' : ''}">Semana</a>
   <a href="#/mes" role="tab" aria-selected="${actual === 'mes'}" class="flex min-h-[44px] items-center justify-center rounded-lg ${actual === 'mes' ? 'bg-blue-700 text-white' : ''}">Mes</a></div>`;
 
+const DIAS_TABLA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const corto = txt => txt.replace(' min', ' m');   // en la tabla del celular: '7 h 38 m'
+function tablaSemanaHtml(st, lunes) {
+  const t = S.tablaSemana(st, lunes);
+  const celda = (emp, d) => {
+    if (!d.hubo) return `<td class="no"><a class="cel flex items-center justify-center" href="#/dia/${emp.id}/${d.fecha}" aria-label="Agregar horas de ${esc(emp.nombre)}">–</a></td>`;
+    const cl = d.sinTurno ? 'sin' : d.porRevisar ? 'rev' : 'ok';
+    const hor = `<span>${deMin(d.e)}</span><span>${d.s == null ? 'sin salida' : deMin(d.s) + (d.s >= 1440 ? '<sup>+1</sup>' : '')}</span>`;
+    const pts = `${d.extra ? '<i class="pt pt-az" title="hubo extra"></i>' : ''}${d.extraExtra ? '<i class="pt pt-rs" title="hubo extra extra"></i>' : ''}${d.n > 1 ? `<span class="tr">×${d.n}</span>` : ''}`;
+    return `<td class="${cl}"><a class="cel" href="#/dia/${emp.id}/${d.fecha}" aria-label="${esc(emp.nombre)}, ${S.horarioTxt(d)}, ${hTxt(d.total)}"><div class="hor">${hor}</div><small class="dur">${corto(hTxt(d.total))}${d.porRevisar ? '*' : ''}</small><div class="pts">${pts}</div></a></td>`;
+  };
+  const cab = t.filas.length ? Array.from({ length: 7 }, (_, i) => { const f = sumarDias(lunes, i); return `<th scope="col">${DIAS_TABLA[i]}<small>${fechaCorta(f)}</small></th>`; }).join('') : '';
+  return `<div class="-mx-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white" role="region" aria-label="Asistencia de la semana" tabindex="0">
+    <table class="tabla-sem" id="tabla-semana"><thead><tr><th class="nom" scope="col">Persona</th>${cab}<th class="tot !bg-slate-900 !text-white" scope="col">Total</th></tr></thead>
+    <tbody>${t.filas.map(f => `<tr><th class="nom" scope="row">${esc(f.emp.nombre)}</th>${f.dias.map(d => celda(f.emp, d)).join('')}
+      <td class="tot">${corto(hTxt(f.total))}${f.porRevisar ? `<small class="block text-[9px] font-semibold text-amber-700">por revisar</small>` : ''}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><th class="nom !bg-slate-900" scope="row">Equipo</th>${t.equipoDias.map(m => `<td>${m ? corto(hTxt(m)) : '–'}</td>`).join('')}<td class="tot !bg-slate-900 !text-white">${corto(hTxt(t.total))}</td></tr></tfoot></table></div>
+    <p class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600"><span><i class="pt pt-az inline-block h-2 w-2 rounded-full bg-blue-600 align-middle"></i> hubo extra</span><span><i class="inline-block h-2 w-2 rounded-full bg-rose-700 align-middle"></i> hubo extra extra</span>
+      <span class="rounded bg-amber-100 px-1.5 text-amber-800">por revisar *</span><span class="rounded bg-violet-100 px-1.5 text-violet-800">día sin turno</span><span>×2 = dos tramos · +1 = salió de madrugada</span></p>
+    <p class="mt-1 text-xs text-slate-500">Toca un día para verlo o corregirlo. Arriba la entrada y la salida; abajo, las horas del día.</p>`;
+}
+const conmutadorVista = v => `<div class="mb-3 grid grid-cols-2 rounded-xl border border-slate-200 bg-white p-1 text-sm font-medium" role="tablist" aria-label="Forma de ver la semana">
+  <button data-a="sem-vista" data-v="tabla" role="tab" aria-selected="${v === 'tabla'}" class="min-h-[40px] rounded-lg ${v === 'tabla' ? 'bg-slate-800 text-white' : ''}">Tabla</button>
+  <button data-a="sem-vista" data-v="tarjetas" role="tab" aria-selected="${v === 'tarjetas'}" class="min-h-[40px] rounded-lg ${v === 'tarjetas' ? 'bg-slate-800 text-white' : ''}">Tarjetas</button></div>`;
+
 function vistaSemana({ st, ui }) {
   const a = ahora(), lunes = ui.semana || lunesDe(a.fecha), cierres = S.cierresDe(st, lunes), ultimo = cierres[cierres.length - 1];
   const { filas, promedio } = S.resumenSemana(st, lunes), total = filas.reduce((s, f) => s + f.total, 0);
@@ -179,6 +204,8 @@ function vistaSemana({ st, ui }) {
     ${botonesExportar('horas-semana')}
     <a href="#/editar-semana" class="flex min-h-[48px] items-center justify-center rounded-xl border border-blue-300 bg-blue-50 px-4 text-sm font-semibold text-blue-800">Registrar o corregir las horas de esta semana</a></div>`;
   if (!filas.length) return cabeza + vacio('No hay personas activas.');
+  const vista = ui.semanaVista || 'tabla';
+  if (vista === 'tabla') return cabeza + conmutadorVista(vista) + banner + tablaSemanaHtml(st, lunes);
   const cards = filas.map(f => `<article class="rounded-2xl border border-slate-200 bg-white p-4">
     <div class="flex items-start justify-between gap-3"><div class="min-w-0"><strong class="text-lg">${esc(f.emp.nombre)}</strong>
       <p class="text-sm text-slate-500">${f.dias} ${f.dias === 1 ? 'día' : 'días'} · ${difTxt(f.vs)}</p></div>
@@ -188,7 +215,7 @@ function vistaSemana({ st, ui }) {
       ${f.extraExtra ? `<div class="rounded-lg bg-rose-50 py-2 text-rose-800"><b class="block text-sm">${hTxt(f.extraExtra)}</b>extra extra</div>` : ''}
       <div class="rounded-lg bg-violet-50 py-2 text-violet-800"><b class="block text-sm">${hTxt(f.extraSinTurno)}</b>sin turno</div></div>
     <a href="#/semana/${f.emp.id}" class="mt-3 flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 text-sm font-medium">Ver semana día por día</a></article>`).join('');
-  return cabeza + banner + `<div class="mb-4 flex items-center justify-between rounded-2xl bg-slate-900 p-4 text-white"><span>Total del equipo</span><b class="text-2xl tabular-nums">${hTxt(total)}</b></div>
+  return cabeza + conmutadorVista(vista) + banner + `<div class="mb-4 flex items-center justify-between rounded-2xl bg-slate-900 p-4 text-white"><span>Total del equipo</span><b class="text-2xl tabular-nums">${hTxt(total)}</b></div>
     <div class="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">${cards}</div><p class="mt-3 text-center text-xs text-slate-500">Promedio del equipo: ${hTxt(promedio)}</p>`;
 }
 
@@ -488,6 +515,7 @@ export const acciones = {
 
   'mes-nav': ({ d, ui }) => { ui.mes = sumarMeses(ui.mes || primerDiaMes(ahora().fecha), Number(d.d)); return false; },
   'ver-semana': ({ d, ui }) => { ui.semana = d.l; location.hash = `#/semana/${d.id}`; return null; },
+  'sem-vista': ({ d, ui }) => { ui.semanaVista = d.v === 'tarjetas' ? 'tarjetas' : 'tabla'; try { localStorage.setItem('semanaVista', ui.semanaVista); } catch {} return false; },
   sem: ({ d, ui }) => { ui.semana = sumarDias(ui.semana || lunesDe(ahora().fecha), Number(d.d)); return false; },
   'cerrar-semana': async ({ st, ui }) => {
     const lunes = ui.semana || lunesDe(ahora().fecha), ult = S.ultimoCierre(st, lunes);

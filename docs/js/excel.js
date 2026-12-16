@@ -1,7 +1,7 @@
 // Informes en Excel (se generan en el teléfono). Usa xlsx-js-style (carpeta vendor/).
 // Las horas van como números de Excel con formato [h]:mm para poder sumarlas, y también en horas decimales.
-import { deMin, deMinSalida } from './horas.js';
-import { ahora, DIAS_LARGOS, diaSemana, fechaCompleta, sumarDias, ultimoDiaMes, nombreMes } from './fechas.js';
+import { deMin, deMinSalida, hTxt } from './horas.js';
+import { ahora, DIAS_LARGOS, diaSemana, fechaCompleta, fechaCorta, sumarDias, ultimoDiaMes, nombreMes } from './fechas.js';
 import * as S from './servicios.js';
 
 const FINO = { style: 'thin', color: { rgb: 'C9D1DC' } };
@@ -82,7 +82,18 @@ export function excelHorasSemana(st, lunes) {
         ultimo ? horas(r.total, r.porRevisar ? ESTILO.revisar : ESTILO.celda) : c(''), ultimo ? decimales(r.total) : c(''), c(obs)]);
     });
   }
-  const wb = libro([['Resumen', hoja(resumen, [26, 14, 16, 16, 22, 18, 14, 18])], ['Detalle', hoja(det, [24, 12, 12, 9, 17, 11, 15, 13, 17, 16, 14, 26], { congelar: 1, filtro: `A1:L${det.length}` })]], 'Resumen semanal de horas');
+  // Hoja "Semana": una fila por persona y una columna por día; en cada celda el horario y debajo las horas del día.
+  const t = S.tablaSemana(st, lunes), DIAS_C = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const WRAP = { alignment: { wrapText: true, horizontal: 'center', vertical: 'center' } };
+  const celdaDia = d => !d.hubo ? c('', ESTILO.gris)
+    : c(`${S.horarioTxt(d)}\n${hTxt(d.total)}${d.porRevisar ? '*' : ''}${d.n > 1 ? ` (${d.n} tramos)` : ''}${d.extraExtra ? ' · extra extra' : d.extra ? ' · extra' : ''}`,
+      { ...(d.sinTurno ? { fill: { fgColor: { rgb: 'EDE3FF' } } } : d.porRevisar ? ESTILO.revisar : {}), ...WRAP, border: ESTILO.celda.border });
+  const semana = [...encabezadoHoja(st, 'Asistencia de la semana', sub),
+    enc(['Persona', ...DIAS_C.map((n, i) => `${n} ${fechaCorta(sumarDias(lunes, i))}`), 'Total (h:mm)']),
+    ...t.filas.map(f => [c(f.emp.nombre), ...f.dias.map(celdaDia), horas(f.total, f.porRevisar ? ESTILO.revisar : ESTILO.total)]),
+    [c('Equipo', ESTILO.total), ...t.equipoDias.map(m => horas(m, ESTILO.total)), horas(t.total, ESTILO.total)],
+    [], [c('Arriba de cada día: primera entrada y última salida (+1 = de madrugada); abajo, las horas del día. * = minutos por revisar. Las horas extra solo cuentan si se cumplió el turno.', ESTILO.sub)]];
+  const wb = libro([['Semana', hoja(semana, [22, 17, 17, 17, 17, 17, 17, 17, 14])], ['Resumen', hoja(resumen, [26, 14, 16, 16, 22, 18, 14, 18])], ['Detalle', hoja(det, [24, 12, 12, 9, 17, 11, 15, 13, 17, 16, 14, 26], { congelar: 1, filtro: `A1:L${det.length}` })]], 'Resumen semanal de horas');
   return { blob: wb, nombre: `horas-semana-${lunes}.xlsx` };
 }
 

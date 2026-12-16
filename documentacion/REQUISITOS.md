@@ -47,6 +47,16 @@ Si algo cambia, se actualiza aquí primero.
   ("de 7 h extra, 5 h fueron en sábado").
 - **Redondeo sobre el total del día**: fracción de 0–15 min baja a la hora, 45–59 sube, 16–44 queda
   **exacto y marcado "por revisar"** para que la coordinación decida (ajuste manual con motivo en bitácora).
+- **Las horas extra solo existen si se cumplió el turno (decisión del responsable):** lo trabajado fuera del turno (después de su fin)
+  primero **completa las horas que faltaron dentro del turno**, como si se corriera el horario: con turno de 9:00 a 17:00, quien trabaja
+  de 14:00 a 19:00 tiene 5 h normales y ninguna extra; de 16:00 a 20:00, 4 h normales. Solo lo que sobra después de cumplir el turno
+  es extra (hasta las 12 a.m.) o extra extra (después de las 12 a.m.); lo que sobra son las últimas horas del día. Lo trabajado **antes**
+  del inicio del turno sigue sin contar. Se calcula en `calcularDia` (`horas.js`).
+- **Resumen semanal en una sola tabla:** la pantalla Semana muestra, por defecto, una tabla con una fila por persona y una columna por día
+  (lunes a domingo), más el Total por persona y una fila Equipo. En cada celda: arriba la primera entrada y la última salida
+  (`+1` si salió de madrugada, `×2` si hubo dos tramos), abajo las horas del día; fondo verde (normal), ámbar (por revisar), violeta (día sin turno);
+  punto azul si hubo extra y rojo si hubo extra extra. Tocar una celda abre "Corregir el día". Un interruptor Tabla / Tarjetas permite volver a
+  las tarjetas por persona (se recuerda). El PDF semanal empieza con esta tabla en una hoja horizontal; el Excel tiene una hoja "Semana" igual.
 - Resumen semanal por persona: horas normales, extra tras turno, extra extra, extra de día sin turno, total y días asistidos.
 - **Extra y "extra extra" (decisión del responsable):** el turno de referencia es de 9:00 a.m. a 5:00 p.m., de lunes a domingo
   (se configura en Más → Turnos; no es el valor de fábrica). Lo trabajado **después del fin del turno y hasta las 12 a.m.**

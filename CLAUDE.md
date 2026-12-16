@@ -31,6 +31,8 @@ Lee antes de tocar nada: `documentacion/REQUISITOS.md` (qué se pidió y qué es
 - El cálculo de horas vive solo en `docs/js/horas.js` (módulo puro; `legado-django/asistencia/horas.py` es su equivalente de referencia). Cualquier cambio de regla se
   cambia ahí y con pruebas. Los totales del día **no se guardan**, se calculan desde los tramos.
 - Redondeo sobre el total del día: 0–15 baja, 45–59 sube, 16–44 exacto y "por revisar".
+- **Las horas extra solo cuentan si se cumplió el turno:** lo trabajado fuera del turno (después de su fin) completa primero las horas que faltaron dentro (se "desplaza" el horario: turno 9–17, trabajó 14–19 = 5 h normales, 0 extra). Solo lo que sobra es extra / extra extra. Está en `calcularDia`.
+- **Semana = una tabla** (`tablaSemana` en `servicios.js`, `tablaSemanaHtml` en `vistas.js`, hoja horizontal en `pdf.js`, hoja "Semana" en `excel.js`): personas en filas, días en columnas, horario arriba y horas abajo. Interruptor Tabla/Tarjetas (`ui.semanaVista`).
 - Antes del inicio del turno no cuenta; día sin turno = todo extra de día sin turno (otro color).
 - Después del fin del turno y hasta las 12 a.m. es **extra**; después de las 12 a.m. es **extra extra** (`extraExtra` en `horas.js`; una salida de madrugada es ≥ 1440 minutos y cuenta para el día de la entrada). Solo son horas: nunca montos ni pagos. Prueba: `pruebas/e2e-madrugada.cjs`.
 - **Archivar, no eliminar** empleados con historial. Confirmación antes de archivar/borrar.

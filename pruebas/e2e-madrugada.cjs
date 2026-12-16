@@ -18,7 +18,7 @@ const esp = ms => new Promise(r => setTimeout(r, ms));
   const errores = [];
   page.on('pageerror', e => errores.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') errores.push('console: ' + m.text()); });
-  await page.clock.setFixedTime(new Date('2026-11-26T00:00:00Z')); // miércoles 20:00 en Venezuela (UTC-4)
+  await page.clock.setFixedTime(new Date('2026-11-25T13:00:00Z')); // miércoles 09:00 en Venezuela (UTC-4): entra al inicio del turno
   await page.goto(BASE); await page.waitForSelector('main');
   await page.evaluate(async () => {
     const m = await import('./js/ejemplo.js'); const st = m.datosEjemplo(); st.ajustes.bienvenida = true; st.tramos = [];
@@ -28,29 +28,31 @@ const esp = ms => new Promise(r => setTimeout(r, ms));
   await page.reload(); await page.waitForSelector('main'); await esp(300);
   const tarjeta = n => page.locator('article', { hasText: n });
 
-  // 20:00 entra Ana
+  // 09:00 entra Ana
   await tarjeta('Ana Pérez').locator('button:text-is("Entró")').click(); await esp(250);
-  ok(await tarjeta('Ana Pérez').locator('text=Presente desde 20:00').count() === 1, 'a las 20:00 Ana queda presente');
+  ok(await tarjeta('Ana Pérez').locator('text=Presente desde 09:00').count() === 1, 'a las 09:00 Ana queda presente');
 
   // pasa la medianoche: 00:40 del jueves; Ana sigue presente (jornada de ayer) y la tarjeta lo dice
   await page.clock.setFixedTime(new Date('2026-11-26T04:40:00Z')); await page.reload(); await page.waitForSelector('main'); await esp(300);
-  ok(await tarjeta('Ana Pérez').locator('text=Presente desde 20:00').count() === 1, 'a las 00:40 sigue presente desde las 20:00');
+  ok(await tarjeta('Ana Pérez').locator('text=Presente desde 09:00').count() === 1, 'a las 00:40 sigue presente desde las 09:00');
   ok(await tarjeta('Ana Pérez').locator('button:text-is("Salió")').count() === 1, 'y el botón es "Salió" (no "Entró")');
   await tarjeta('Ana Pérez').locator('summary').click(); await esp(150);
   ok(await tarjeta('Ana Pérez').locator('text=Extra extra (después de las 12 a.m.): 40 min').count() === 1, 'lleva 40 min de extra extra');
   await page.screenshot({ path: `${OUT}/1-presente-madrugada.png`, fullPage: true });
   await tarjeta('Ana Pérez').locator('button:text-is("Salió")').click(); await esp(300);
   const st = await page.evaluate(() => JSON.parse(localStorage.getItem('asistencia:v1')).tramos);
-  ok(st.length === 1 && st[0].fecha === '2026-11-25' && st[0].entrada === 1200 && st[0].salida === 1480, 'la salida quedó en el día de la entrada (00:40 = 1480 min)');
+  ok(st.length === 1 && st[0].fecha === '2026-11-25' && st[0].entrada === 540 && st[0].salida === 1480, 'la salida quedó en el día de la entrada (00:40 = 1480 min)');
 
-  // resumen semanal: 4 h extra + 40 min extra extra
+  // resumen semanal (tarjetas): 8 h normales + 7 h extra + 40 min extra extra
   await page.click('nav >> text=Semana'); await esp(300);
+  ok(await page.locator('#tabla-semana tbody tr', { hasText: 'Ana Pérez' }).locator('text=00:40').count() === 1, 'la tabla muestra la salida de madrugada (00:40)');
+  await page.click('[data-a="sem-vista"][data-v="tarjetas"]'); await esp(250);
   const ana = page.locator('article', { hasText: 'Ana Pérez' });
   ok(await ana.locator('text=extra extra').count() === 1 && await ana.locator('text=40 min').count() >= 1, 'el resumen semanal muestra el extra extra (40 min)');
-  ok(await ana.locator('text=4 h 40 min').count() >= 1, 'total de la noche: 4 h 40 min');
+  ok(await ana.locator('text=15 h 40 min').count() >= 1, 'total de la jornada: 15 h 40 min');
   await page.screenshot({ path: `${OUT}/2-semana.png`, fullPage: true });
   await ana.locator('text=Ver semana día por día').click(); await esp(300);
-  ok(await page.locator('text=20:00 a 00:40 (día siguiente)').count() === 1, 'el día por día muestra "20:00 a 00:40 (día siguiente)"');
+  ok(await page.locator('text=09:00 a 00:40 (día siguiente)').count() === 1, 'el día por día muestra "09:00 a 00:40 (día siguiente)"');
   await page.screenshot({ path: `${OUT}/3-dia-por-dia.png`, fullPage: true });
 
   // corregir el día escribiendo la salida como hora del reloj

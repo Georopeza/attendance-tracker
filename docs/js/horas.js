@@ -1,7 +1,8 @@
 // Cálculo de horas de un día. Módulo puro (sin pantalla ni almacenamiento).
 // Todo en minutos desde la medianoche (hora local de la persona que usa la app).
 //
-//  - Dentro de un turno: normales.            - Después del fin del último turno y hasta las 12 a.m.: extra.
+//  - Dentro de un turno: normales.            - Después del fin del último turno y hasta las 12 a.m.: extra, pero solo si se
+//    cumplió el turno: lo trabajado fuera del turno primero completa las horas que faltaron dentro (se "desplaza").
 //  - Después de las 12 a.m. (trabajo que pasa la medianoche): "extra extra". Una salida de madrugada se guarda como
 //    minutos desde la medianoche del día de la entrada (1:00 a.m. del día siguiente = 1500) y cuenta para el día en que entró.
 //  - Antes del inicio del primer turno: no cuenta.
@@ -22,16 +23,29 @@ export function redondear(total) {
 
 /** tramos: [[entrada, salida], ...] en minutos. turnos: [{inicio, fin}] en minutos. */
 export function calcularDia(tramos, turnos) {
-  let normales = 0, extraTurno = 0, extraExtra = 0, extraSinTurno = 0, antesTurno = 0;
+  let dentro = 0, despues = 0, extraExtra = 0, extraSinTurno = 0, antesTurno = 0;
   const finUltimo = turnos.length ? Math.max(...turnos.map(t => t.fin)) : null;
   const inicioPrimero = turnos.length ? Math.min(...turnos.map(t => t.inicio)) : null;
   for (const [entrada, salida] of tramos) {
     if (salida <= entrada) continue;
     if (!turnos.length) { extraSinTurno += salida - entrada; continue; }
-    normales += turnos.reduce((s, t) => s + solape(entrada, salida, t.inicio, t.fin), 0);
-    extraTurno += solape(entrada, salida, finUltimo, MIN_DIA);
+    dentro += turnos.reduce((s, t) => s + solape(entrada, salida, t.inicio, t.fin), 0);
+    despues += solape(entrada, salida, finUltimo, MIN_DIA);
     extraExtra += solape(entrada, salida, MIN_DIA, 2 * MIN_DIA);
     antesTurno += solape(entrada, salida, 0, inicioPrimero);
+  }
+  // Las horas extra solo existen si se cumplió el turno: lo trabajado después del fin del turno llena primero lo que
+  // faltó dentro del turno (como si se corriera el horario: de 14:00 a 19:00 cuenta como 5 h normales), y solo
+  // lo que sobra es extra. Lo que sobra son las últimas horas del día: las de antes de las 12 a.m. se agotan primero.
+  let normales = dentro, extraTurno = despues;
+  if (turnos.length) {
+    const largo = turnos.reduce((s, t) => s + (t.fin - t.inicio), 0);
+    const falta = Math.max(0, largo - dentro);
+    const mueve = Math.min(falta, despues + extraExtra);
+    const deAntes = Math.min(mueve, despues);
+    normales = dentro + mueve;
+    extraTurno = despues - deAntes;
+    extraExtra -= mueve - deAntes;
   }
   const totalReal = normales + extraTurno + extraExtra + extraSinTurno;
   const [total, porRevisar] = redondear(totalReal);

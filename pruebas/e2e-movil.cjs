@@ -115,6 +115,13 @@ const ok = (c, m) => { if (!c) { fallos++; console.log('FALLO:', m); } else cons
   // Semana anterior, desglose y PDF
   await page.click('nav >> text=Semana');
   await page.click('[aria-label="Semana anterior"]');
+  await page.waitForTimeout(250);
+  ok(await page.locator('#tabla-semana').count() === 1, 'la semana se ve como una sola tabla');
+  ok(await page.locator('#tabla-semana tbody tr').count() === 6, 'una fila por persona');
+  ok(await page.locator('#tabla-semana tbody tr', { hasText: 'Luis Mora' }).locator('text=09:02').count() === 1, 'la celda muestra la hora de entrada');
+  ok(await page.evaluate(() => { const t = document.getElementById('tabla-semana'); return t.scrollWidth <= t.parentElement.clientWidth + 1; }), 'la tabla cabe completa en el celular');
+  await page.screenshot({ path: `${OUT}/semana-tabla.png`, fullPage: true });
+  await page.click('[data-a="sem-vista"][data-v="tarjetas"]');
   await page.waitForTimeout(250); ok(await page.locator('text=Total del equipo').count() === 1, 'resumen semanal');
   const luis = page.locator('article', { hasText: 'Luis Mora' });
   await page.waitForTimeout(250); ok(await luis.locator('text=39 h 38 min').count() === 1, 'Luis suma 39 h 38 min en la semana anterior');

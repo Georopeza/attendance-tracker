@@ -7,16 +7,60 @@ const AZUL = [31, 58, 95], GRIS = [102, 112, 133], SUAVE = [238, 241, 246], VIOL
 const TEAL = [15, 118, 110], AZ = [36, 87, 214], VIOLETA = [116, 50, 224], ROSA = [190, 18, 60];
 
 const NOTAS = [
-  'Las horas normales son las trabajadas dentro del turno. Las extra son las posteriores al fin del turno.',
+  'Las horas normales son las trabajadas dentro del turno. Las extra son las posteriores al fin del turno, pero solo cuentan si se cumplió el turno.',
+  'Lo trabajado fuera del turno primero completa las horas que faltaron dentro (se desplaza el horario): de 14:00 a 19:00 con turno de 9:00 a 17:00 son 5 h normales.',
   'Las extra extra son las horas trabajadas después de las 12 a.m. (de madrugada); cuentan para el día en que se entró.',
   'Lo trabajado antes del inicio del turno no se cuenta.',
   'En los días sin turno todas las horas se cuentan como extra.',
   'El total de cada día se redondea: de 0 a 15 min se baja a la hora, de 45 a 59 min se sube. De 16 a 44 min queda exacto (marcado con *).',
 ];
 
+/** Primera hoja (horizontal): una sola tabla con la asistencia de todas las personas. Una fila por persona, una columna por día;
+ *  en cada celda el horario (primera entrada y última salida) y debajo las horas del día. */
+function hojaTabla(doc, st, lunes) {
+  const M = 10, W = 297, domingo = sumarDias(lunes, 6), t = S.tablaSemana(st, lunes);
+  const org = (st.ajustes && st.ajustes.organizacion) || '', desc = (st.ajustes && st.ajustes.descripcion) || '';
+  const ts = S.turnosDelDia(st, lunes), turnoTxt = ts.length ? ` · Turno ${ts[0].inicio.replace(/^0/, '')} a ${ts[0].fin.replace(/^0/, '')}` : '';
+  if (org || desc) doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...GRIS).text([org, desc].filter(Boolean).join(' · '), M, 10);
+  doc.setFont('helvetica', 'bold').setFontSize(16).setTextColor(...AZUL).text('Asistencia de la semana', M, 17);
+  doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...GRIS).text(`Semana del ${fechaCompleta(lunes)} al ${fechaCompleta(domingo)}${turnoTxt}`, M, 22);
+  const abre = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const textoDia = d => !d.hubo ? '-' : `${S.horarioTxt(d, '-')}\n${hTxt(d.total)}${d.porRevisar ? '*' : ''}${d.n > 1 ? `  (${d.n} tramos)` : ''}`;
+  const ancho = (W - 2 * M - 34 - 24) / 7, estilos = { 0: { cellWidth: 34, fontStyle: 'bold', halign: 'left' }, 8: { cellWidth: 24, halign: 'center', fontStyle: 'bold' } };
+  for (let i = 1; i <= 7; i++) estilos[i] = { cellWidth: ancho, halign: 'center' };
+  doc.autoTable({
+    startY: 26, margin: { left: M, right: M }, theme: 'grid', tableWidth: W - 2 * M,
+    head: [['Persona', ...abre.map((n, i) => `${n}\n${fechaCorta(sumarDias(lunes, i))}`), 'Total']],
+    body: t.filas.map(f => [f.emp.nombre, ...f.dias.map(textoDia), hTxt(f.total) + (f.porRevisar ? '*' : '')]),
+    foot: [['Equipo', ...t.equipoDias.map(m => (m ? hTxt(m) : '-')), hTxt(t.total)]],
+    styles: { fontSize: 9, cellPadding: 2, lineColor: [201, 209, 220], lineWidth: 0.2, valign: 'middle', halign: 'center', minCellHeight: 13 },
+    headStyles: { fillColor: AZUL, textColor: 255 }, footStyles: { fillColor: [15, 23, 42], textColor: 255, fontStyle: 'bold' }, columnStyles: estilos,
+    didParseCell: h => {
+      if (h.section !== 'body' || h.column.index < 1 || h.column.index > 7) return;
+      const d = t.filas[h.row.index].dias[h.column.index - 1];
+      if (!d.hubo) { h.cell.styles.textColor = [180, 190, 200]; return; }
+      if (d.sinTurno) { h.cell.styles.fillColor = VIOLETA_BG; h.cell.styles.textColor = VIOLETA; }
+      else if (d.porRevisar) { h.cell.styles.fillColor = AMBAR; h.cell.styles.textColor = [146, 64, 14]; }
+      else { h.cell.styles.fillColor = [236, 253, 247]; h.cell.styles.textColor = TEAL; }
+    },
+    didDrawCell: h => {
+      if (h.section !== 'body' || h.column.index < 1 || h.column.index > 7) return;
+      const d = t.filas[h.row.index].dias[h.column.index - 1];
+      if (!d.hubo) return;
+      let x = h.cell.x + h.cell.width - 3;
+      for (const [on, col] of [[d.extraExtra, ROSA], [d.extra, AZ]]) if (on) { doc.setFillColor(...col).circle(x, h.cell.y + h.cell.height - 2.2, 0.9, 'F'); x -= 2.6; }
+    },
+  });
+  const y = doc.lastAutoTable.finalY + 6;
+  doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...GRIS);
+  doc.text(doc.splitTextToSize('En cada día: arriba la primera entrada y la última salida (+1 = salió de madrugada, del día siguiente); abajo las horas del día. Punto azul: hubo horas extra. Punto rojo: hubo horas extra extra (después de las 12 a.m.). Fondo ámbar: minutos por revisar (*). Fondo violeta: día sin turno. Las horas extra solo cuentan si se cumplió el turno: lo trabajado fuera del turno primero completa las horas que faltaron dentro.', W - 2 * M), M, y);
+}
+
 export function generarPdf(st, lunes) {
   const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+  hojaTabla(doc, st, lunes);
+  doc.addPage('a4', 'portrait');
   const M = 15, ANCHO = 210 - 2 * M, ALTO = 297;
   const { filas } = S.resumenSemana(st, lunes);
   const domingo = sumarDias(lunes, 6), ts = S.turnosDelDia(st, lunes);
@@ -85,8 +129,9 @@ export function generarPdf(st, lunes) {
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
     doc.setPage(i).setFontSize(7.5).setTextColor(...GRIS);
-    doc.text(`${org || 'Control de asistencia'} · Semana del ${fechaCompleta(lunes)} al ${fechaCompleta(domingo)} · Generado el ${generado}`, M, 290);
-    doc.text(`Página ${i} de ${n}`, 210 - M, 290, { align: 'right' });
+    const ancha = doc.internal.pageSize.getWidth(), baja = doc.internal.pageSize.getHeight() - 7, mi = i === 1 ? 10 : M;
+    doc.text(`${org || 'Control de asistencia'} · Semana del ${fechaCompleta(lunes)} al ${fechaCompleta(domingo)} · Generado el ${generado}`, mi, baja);
+    doc.text(`Página ${i} de ${n}`, ancha - mi, baja, { align: 'right' });
   }
   return { blob: doc.output('blob'), nombre: `horas-semana-${lunes}.pdf` };
 }
